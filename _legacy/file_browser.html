@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aurora Data Platform - Workspace Explorer</title>
+    
+    <link rel="stylesheet" href="assets/css/all.css">
+</head>
+<body data-theme="dark">
+
+    <nav class="sidebar">
+        <div class="logo" title="Aurora Data Platform">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+                <defs>
+                    <linearGradient id="sidebarAuroraGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#00f0ff" />
+                        <stop offset="100%" stop-color="#0078d4" />
+                    </linearGradient>
+                    <linearGradient id="sidebarSparkleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00f0ff" />
+                        <stop offset="100%" stop-color="#7000ff" />
+                    </linearGradient>
+                </defs>
+                <path d="M 40,160 A 70,70 0 1,1 170,120" fill="none" class="logo-wave-base" stroke-width="3" stroke-dasharray="6 4" opacity="0.3" />
+                <path d="M 20,175 C 60,220 140,190 170,140 C 190,100 150,50 100,40 C 70,35 40,60 45,95 C 50,130 90,140 110,125 C 130,110 140,85 120,70" fill="none" class="logo-wave-base" stroke-width="10" stroke-linecap="round" />
+                <path d="M 30,180 C 70,215 145,200 175,150 C 195,100 150,45 95,50 C 55,55 35,95 60,130 C 80,155 120,150 140,115 C 155,90 125,65 100,75" fill="none" class="logo-wave-accent" stroke-width="7" stroke-linecap="round" />
+                <circle cx="170" cy="140" r="5" class="logo-node-primary" />
+                <circle cx="140" cy="115" r="4" class="logo-node-primary" />
+                <path d="M 100,5 L 104,13 L 112,14 L 106,21 L 107,29 L 100,24 L 93,29 L 94,21 L 88,14 L 96,13 Z" class="logo-star" />
+                <circle cx="65" cy="50" r="2.5" class="logo-node-secondary" opacity="0.8" />
+                <circle cx="150" cy="45" r="3" class="logo-node-secondary" opacity="0.6" />
+            </svg>
+        </div>
+
+        <div class="nav-items">
+            <a href="notebook.html">
+                <div class="nav-item" title="Workspace & Notebooks">
+                    <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                </div>
+            </a>
+            <a href="#">
+                <div class="nav-item active" title="Workspace Explorer">
+                    <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                </div>
+            </a>
+            <a href="aurora_catalog.html">
+                <div class="nav-item" title="Unity Unified Data Catalog">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/></svg>
+                </div>
+            </a>
+            <a href="sql_editor.html">
+                <div class="nav-item" title="SQL Ad-hoc Editor">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 4c4.42 0 8-0.9 8-2s-3.58-2-8-2-8 0.9-8 2 3.58 2 8 2z" fill="currentColor" />
+                        <path d="M20 6.5c0 1.1-3.58 2-8 2s-8-0.9-8-2V4c1.45 0.9 4.55 1.3 8 1.3s6.55-0.4 8-1.3v2.5z" fill="currentColor" opacity="0.85" />
+                        <path d="M20 11c0 1.1-3.58 2-8 2s-8-0.9-8-2V8.5c1.45 0.9 4.55 1.3 8 1.3s6.55-0.4 8-1.3v2.5z" fill="currentColor" opacity="0.65" />
+                        <path d="M20 15.5c0 1.1-3.58 2-8 2s-8-0.9-8-2v-2.5c1.45 0.9 4.55 1.3 8 1.3s6.55-0.4 8-1.3v2.5z" fill="currentColor" opacity="0.45" />
+                    </svg>
+                </div>
+            </a>
+            <a href="data_pipeline.html">
+                <div class="nav-item" title="Data Pipeline">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 12c3 0 3-4 6-4s3 8 6 8 3-4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.4" />
+                        <rect x="2" y="10" width="4" height="4" rx="1.2" fill="currentColor" />
+                        <rect x="10" y="10" width="4" height="4" rx="1.2" fill="currentColor" opacity="0.85" />
+                        <rect x="18" y="10" width="4" height="4" rx="1.2" fill="currentColor" opacity="0.5" />
+                        <circle cx="7" cy="10.5" r="1" fill="currentColor" opacity="0.7" />
+                        <circle cx="15" cy="13.5" r="1" fill="currentColor" opacity="0.7" />
+                    </svg>
+                </div>
+            </a>
+            <a href="compute_dashboard.html">
+                <div class="nav-item" title="Compute Dashboard">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2a7 7 0 0 0-7 7h2a5 5 0 0 1 10 0h2a7 7 0 0 0-7-7z" fill="currentColor" />
+                        <path d="M12 9l3.5-3.5 1 1L13 9z" fill="currentColor" opacity="0.9" />
+                        <rect x="4" y="11" width="16" height="3" rx="1" fill="currentColor" opacity="0.75" />
+                        <circle cx="7" cy="12.5" r="0.75" fill="currentColor" />
+                        <circle cx="9" cy="12.5" r="0.75" fill="currentColor" opacity="0.5" />
+                        <rect x="4" y="16" width="16" height="3" rx="1" fill="currentColor" opacity="0.45" />
+                        <circle cx="7" cy="17.5" r="0.75" fill="currentColor" />
+                        <circle cx="9" cy="17.5" r="0.75" fill="currentColor" opacity="0.5" />
+                    </svg>
+                </div>
+            </a>               
+        </div>
+
+        <div class="theme-toggle" id="themeBtn" title="Design-Modus wechseln">
+            <svg style="width:20px;height:20px;" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12,18C11.11,18 10.26,17.8 9.5,17.45C11.56,16.5 13,14.42 13,12C13,9.58 11.56,7.5 9.5,6.55C10.26,6.2 11.11,6 12,6A6,6 0 0,1 18,12A6,6 0 0,1 12,18M20,8.69V4H15.31L12,0.69L8.69,4H4V8.69L0.69,12L4,15.31V20H8.69L12,23.31L15.31,20H20V15.31L23.31,12L20,8.69Z" />
+            </svg>
+        </div>
+
+        <div class="sidebar-user-container">
+            <div class="sidebar-footer" id="userMenuBtn">AW</div>
+            <div class="fluent-dropdown user-dropdown" id="userDropdown">
+                <div class="dropdown-header-text">Angemeldet als</div>
+                <div style="padding: 4px 12px 10px 12px; font-size: 14px; font-weight: 600;">Aaron Weise</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item">Profil-Einstellungen</div>
+                <div class="dropdown-item">Plattform-Lizenz (OnPrem)</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" style="color: #d43f3a;">Abmelden</div>
+            </div>
+        </div>
+    </nav>
+
+    <aside class="navigation-pane">
+        <div class="pane-section-title">Schnellzugriff</div>
+        <div class="pane-link active">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+            <span>Shared Pipelines</span>
+        </div>
+        <div class="pane-link">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/></svg>
+            <span>Eigene Notebooks</span>
+        </div>
+    </aside>
+
+    <main class="explorer-canvas">
+        
+        <div class="explorer-toolbar">
+            <button class="toolbar-btn" style="color: var(--accent-cyan);">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Neu
+            </button>
+            <div class="toolbar-divider"></div>
+            <button class="toolbar-btn"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Kopieren</button>
+            <button class="toolbar-btn" style="color: var(--error-color);"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg> Löschen</button>
+            
+            <div class="view-switcher">
+                <button class="view-btn active" id="gridModeBtn" title="Kachelansicht">
+                    <svg viewBox="0 0 24 24"><path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm7 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-7v6h5V5h-5z"/></svg> Kacheln
+                </button>
+                <button class="view-btn" id="listModeBtn" title="Detail-Listenansicht">
+                    <svg viewBox="0 0 24 24"><path d="M4 14h16v-2H4v2zm0 4h16v-2H4v2zM4 10h16V8H4v2zm0-4v2h16V6H4z"/></svg> Liste
+                </button>
+            </div>
+        </div>
+
+        <div class="address-bar">
+            Workspace / Shared Pipelines / <span>production_pipelines</span>
+        </div>
+
+        <div class="file-container view-grid" id="explorerViewContainer">
+            
+            <div class="list-header-row">
+                <div>Name</div>
+                <div>Typ</div>
+                <div>Geändert am</div>
+                <div>Größe</div>
+            </div>
+
+            <div class="explorer-item" onclick="toggleSelect(this)">
+                <div class="item-icon-title-wrapper">
+                    <div class="item-icon folder-icon">
+                        <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                    </div>
+                    <div class="item-name">archive_2025</div>
+                </div>
+                <div class="item-meta-row">Ordner</div>
+                <div class="item-meta-row">Vor 3 Tagen</div>
+                <div class="item-meta-row">--</div>
+            </div>
+
+            <div class="explorer-item" onclick="toggleSelect(this)">
+                <div class="item-icon-title-wrapper">
+                    <div class="item-icon folder-icon">
+                        <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                    </div>
+                    <div class="item-name">raw_ingestion_scripts</div>
+                </div>
+                <div class="item-meta-row">Ordner</div>
+                <div class="item-meta-row">Gestern, 16:45</div>
+                <div class="item-meta-row">--</div>
+            </div>
+
+            <div class="explorer-item selected" onclick="toggleSelect(this)">
+                <div class="item-icon-title-wrapper">
+                    <div class="item-icon notebook-icon">
+                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    </div>
+                    <div class="item-name">01_production_etl</div>
+                </div>
+                <div class="item-meta-row">Notebook (Python)</div>
+                <div class="item-meta-row">Gerade eben</div>
+                <div class="item-meta-row">42 KB</div>
+            </div>
+
+            <div class="explorer-item" onclick="toggleSelect(this)">
+                <div class="item-icon-title-wrapper">
+                    <div class="item-icon notebook-icon">
+                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    </div>
+                    <div class="item-name">02_customer_churn_ml</div>
+                </div>
+                <div class="item-meta-row">Notebook (Python)</div>
+                <div class="item-meta-row">11. Juni 2026</div>
+                <div class="item-meta-row">128 KB</div>
+            </div>
+
+            <div class="explorer-item" onclick="toggleSelect(this)">
+                <div class="item-icon-title-wrapper">
+                    <div class="item-icon notebook-icon">
+                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    </div>
+                    <div class="item-name">03_financial_reporting_sql</div>
+                </div>
+                <div class="item-meta-row">Notebook (SQL)</div>
+                <div class="item-meta-row">04. Mai 2026</div>
+                <div class="item-meta-row">18 KB</div>
+            </div>
+
+        </div>
+    </main>
+
+    <script src="assets/js/theme.js"></script>
+    <script src="assets/js/file_browser.js"></script>
+</body>
+</html>
