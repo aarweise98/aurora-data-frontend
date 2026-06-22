@@ -7,6 +7,7 @@ import AuroraCatalog from './pages/AuroraCatalog'
 import SqlEditor from './pages/SqlEditor'
 import DataPipeline from './pages/DataPipeline'
 import ComputeDashboard from './pages/ComputeDashboard'
+import ClusterConfig from './pages/ClusterConfig'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/sql" element={<SqlEditor />} />
           <Route path="/pipeline" element={<DataPipeline />} />
           <Route path="/compute" element={<ComputeDashboard />} />
+          <Route path="/cluster-config" element={<ClusterConfig />} />
         </Routes>
       </ThemeProvider>
     </BrowserRouter>

@@ -134,7 +134,7 @@ body {
     position: relative;
 }
 .nav-item svg { width: 22px; height: 22px; fill: currentColor; z-index: 2; }
-.nav-item::before { content: ''; position: absolute; width: 100%; height: 100%; background: rgba(0, 120, 212, 0.05); border-radius: var(--radius-md); transform: scale(0.8); opacity: 0; z-index: 1; }
+.nav-item::before { content: ''; position: absolute; inset: 0; background: rgba(0, 120, 212, 0.05); border-radius: var(--radius-md); transform: scale(0.8); opacity: 0; z-index: 1; }
 .nav-item:hover::before, .nav-item.active::before { transform: scale(1); opacity: 1; }
 .nav-item.active { color: var(--accent-blue); }
 [data-theme="dark"] .nav-item.active { color: var(--accent-cyan); }
@@ -1084,8 +1084,8 @@ body {
 .sidebar { transition: width 0.25s ease; }
 .sidebar.sidebar-expanded { width: 200px; align-items: flex-start; padding: 20px 12px; }
 .sidebar.sidebar-expanded .nav-items { width: 100%; }
-.sidebar.sidebar-expanded .nav-item { width: 100%; justify-content: flex-start; padding: 0; gap: 10px; }
-.sidebar.sidebar-expanded .theme-toggle { width: 100%; justify-content: flex-start; padding: 0; gap: 10px; }
+.sidebar.sidebar-expanded .nav-item { width: 100%; justify-content: flex-start; padding: 0 8px; gap: 10px; }
+.sidebar.sidebar-expanded .theme-toggle { width: 100%; justify-content: flex-start; padding: 0 8px; gap: 10px; height: auto; border: none; background: none; margin-bottom: 8px; }
 
 /* Logo wordmark shown when expanded */
 .sidebar.sidebar-expanded .logo { width: auto; justify-content: flex-start; gap: 10px; }
@@ -1117,7 +1117,7 @@ body {
 }
 .sidebar-toggle-btn:hover { background: var(--bg-card-hover); color: var(--text-main); }
 .sidebar-toggle-btn svg { width: 18px; height: 18px; fill: currentColor; }
-.sidebar.sidebar-expanded .sidebar-toggle-btn { width: 40px; justify-content: center; padding: 8px; }
+.sidebar.sidebar-expanded .sidebar-toggle-btn { width: 40px; justify-content: center; padding: 8px; align-self: flex-start; }
 
 .sidebar-nav-link { text-decoration: none; color: inherit; display: flex; align-items: center; }
 .sidebar.sidebar-expanded .sidebar-nav-link { width: 100%; }
