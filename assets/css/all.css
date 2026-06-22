@@ -458,7 +458,16 @@ body {
     top: 0;
     bottom: 0;
     width: 5px;
-    background: transparent;
+    background: rgba(156, 163, 175, 0.35);
+}
+
+.cell-markdown .code-editor {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    white-space: pre-wrap;
+    font-size: 13px;
+}
+.cell-sql .code-editor {
+    color: var(--accent-blue);
 }
 
 .code-cell:focus-within { transform: translateY(-1px); }
