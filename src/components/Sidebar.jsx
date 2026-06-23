@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
 
 const LogoSvg = () => (
@@ -91,8 +91,60 @@ const NAV_ITEMS = [
   },
 ]
 
+// Menu items with icons for the user dropdown
+const USER_MENU = [
+  {
+    group: 'konto',
+    items: [
+      {
+        label: 'Profil-Einstellungen',
+        route: '/profile',
+        icon: <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />,
+      },
+      {
+        label: 'Benachrichtigungen',
+        route: '/profile',
+        icon: <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />,
+      },
+    ],
+  },
+  {
+    group: 'plattform',
+    label: 'Plattform',
+    items: [
+      {
+        label: 'Platform-Einstellungen',
+        route: '/platform',
+        icon: <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />,
+      },
+      {
+        label: 'Cluster-Konfiguration',
+        route: '/cluster-config',
+        icon: <><path d="M12 2a7 7 0 0 0-7 7h2a5 5 0 0 1 10 0h2a7 7 0 0 0-7-7z" /><rect x="4" y="11" width="16" height="3" rx="1" opacity="0.75" /></>,
+      },
+      {
+        label: 'Plattform-Lizenz',
+        route: '/platform',
+        icon: <path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z" />,
+      },
+    ],
+  },
+  {
+    group: 'session',
+    items: [
+      {
+        label: 'Abmelden',
+        route: null,
+        icon: <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />,
+        danger: true,
+      },
+    ],
+  },
+]
+
 export default function Sidebar() {
   const { toggleTheme, theme } = useTheme()
+  const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
   const userContainerRef = useRef(null)
@@ -114,6 +166,7 @@ export default function Sidebar() {
         {expanded && <span className="logo-wordmark">Aurora</span>}
       </div>
 
+      {/* Collapse / Expand toggle */}
       <button
         className="sidebar-toggle-btn"
         onClick={() => setExpanded(e => !e)}
@@ -128,6 +181,7 @@ export default function Sidebar() {
             <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
           </svg>
         )}
+        {expanded && <span className="nav-label">Einklappen</span>}
       </button>
 
       <div className="nav-items">
@@ -153,23 +207,58 @@ export default function Sidebar() {
         {expanded && <span className="nav-label">{theme === 'light' ? 'Dark Mode' : 'Light Mode'}</span>}
       </div>
 
+      {/* User profile */}
       <div className="sidebar-user-container" ref={userContainerRef}>
         <div
           className="sidebar-footer"
-          onClick={(e) => { e.stopPropagation(); setShowUserMenu(v => !v) }}
+          onClick={e => { e.stopPropagation(); setShowUserMenu(v => !v) }}
+          title={expanded ? undefined : 'Aaron Weise'}
         >
-          AW
+          <div className="sidebar-avatar">AW</div>
+          {expanded && (
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="sidebar-username">Aaron Weise</div>
+              <div className="sidebar-usermeta">Administrator</div>
+            </div>
+          )}
         </div>
+
         <div className={`fluent-dropdown user-dropdown${showUserMenu ? ' show' : ''}`}>
-          <div className="dropdown-header-text">Angemeldet als</div>
-          <div style={{ padding: '4px 12px 10px 12px', fontSize: '14px', fontWeight: 600 }}>
-            Aaron Weise
+          {/* Header */}
+          <div style={{ padding: '10px 14px 8px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="sidebar-avatar">AW</div>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>Aaron Weise</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>aaron.weise@elcagroup.com</div>
+            </div>
           </div>
-          <div className="dropdown-divider" />
-          <div className="dropdown-item">Profil-Einstellungen</div>
-          <div className="dropdown-item">Plattform-Lizenz (OnPrem)</div>
-          <div className="dropdown-divider" />
-          <div className="dropdown-item" style={{ color: '#d43f3a' }}>Abmelden</div>
+
+          {USER_MENU.map((group, gi) => (
+            <div key={group.group}>
+              <div className="dropdown-divider" />
+              {group.label && (
+                <div style={{ padding: '4px 12px 2px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                  {group.label}
+                </div>
+              )}
+              {group.items.map(item => (
+                <div
+                  key={item.label}
+                  className="dropdown-item"
+                  style={item.danger ? { color: 'var(--error-color)', display: 'flex', alignItems: 'center', gap: 9 } : { display: 'flex', alignItems: 'center', gap: 9 }}
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    if (item.route) navigate(item.route)
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0, opacity: 0.75 }}>
+                    {item.icon}
+                  </svg>
+                  {item.label}
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </nav>

@@ -8,6 +8,8 @@ import SqlEditor from './pages/SqlEditor'
 import DataPipeline from './pages/DataPipeline'
 import ComputeDashboard from './pages/ComputeDashboard'
 import ClusterConfig from './pages/ClusterConfig'
+import ProfileSettings from './pages/ProfileSettings'
+import PlatformSettings from './pages/PlatformSettings'
 
 export default function App() {
   return (
@@ -23,6 +25,8 @@ export default function App() {
           <Route path="/pipeline" element={<DataPipeline />} />
           <Route path="/compute" element={<ComputeDashboard />} />
           <Route path="/cluster-config" element={<ClusterConfig />} />
+          <Route path="/profile" element={<ProfileSettings />} />
+          <Route path="/platform" element={<PlatformSettings />} />
         </Routes>
       </ThemeProvider>
     </BrowserRouter>

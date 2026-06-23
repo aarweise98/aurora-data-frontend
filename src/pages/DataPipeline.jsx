@@ -546,10 +546,11 @@ const TOOLBOX = [
     title: 'Quellen',
     showMoreSources: true,
     items: [
-      { toolType: 'source', label: 'PostgreSQL', sublabel: 'JDBC Source',    portLabel: 'JDBC Driver' },
-      { toolType: 'source', label: 'MySQL DB',   sublabel: 'JDBC Source',    portLabel: 'JDBC Driver' },
-      { toolType: 'source', label: 'Kafka',      sublabel: 'Event Stream',   portLabel: 'Kafka Connect' },
-      { toolType: 'source', label: 'REST API',   sublabel: 'HTTP Endpoint',  portLabel: 'REST' },
+      { toolType: 'source', label: 'PostgreSQL',       sublabel: 'JDBC Source',   portLabel: 'JDBC Driver' },
+      { toolType: 'source', label: 'Microsoft Fabric', sublabel: 'OneLake',       portLabel: 'Fabric API'  },
+      { toolType: 'source', label: 'Azure Databricks', sublabel: 'Lakehouse',     portLabel: 'JDBC/REST'   },
+      { toolType: 'source', label: 'Kafka',            sublabel: 'Event Stream',  portLabel: 'Kafka Connect' },
+      { toolType: 'source', label: 'REST API',         sublabel: 'HTTP Endpoint', portLabel: 'REST'        },
     ],
   },
   {
@@ -935,6 +936,10 @@ export default function DataPipeline() {
   const [configNode, setConfigNode] = useState(null)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const [showSourcePicker, setShowSourcePicker] = useState(false)
+  const [ribbonTab,    setRibbonTab]    = useState('start')
+  const [pipelineName, setPipelineName] = useState('production_etl_pipeline')
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [ctxMenu,      setCtxMenu]      = useState({ show: false, x: 0, y: 0, type: null, nodeId: null, cx: 0, cy: 0 })
 
   const nodeCounterRef = useRef(INITIAL_NODES.length)
   const connCounterRef = useRef(INITIAL_CONNECTIONS.length)
@@ -1017,6 +1022,27 @@ export default function DataPipeline() {
   function onCanvasClick() {
     setSelectedConnId(null)
     setConnectingFromSync(null)
+    setCtxMenu(c => ({ ...c, show: false }))
+  }
+
+  function openNodeCtx(e, nodeId) {
+    e.preventDefault(); e.stopPropagation()
+    setCtxMenu({ show: true, x: e.clientX, y: e.clientY, type: 'node', nodeId, cx: 0, cy: 0 })
+  }
+
+  function openCanvasCtx(e) {
+    e.preventDefault()
+    if (!canvasRef.current) return
+    const rect = canvasRef.current.getBoundingClientRect()
+    setCtxMenu({ show: true, x: e.clientX, y: e.clientY, type: 'canvas', nodeId: null, cx: e.clientX - rect.left, cy: e.clientY - rect.top })
+  }
+
+  function closeCtx() { setCtxMenu(c => ({ ...c, show: false })) }
+
+  function deleteNode(nodeId) {
+    setNodes(prev => prev.filter(n => n.id !== nodeId))
+    setConnections(prev => prev.filter(c => c.fromId !== nodeId && c.toId !== nodeId))
+    closeCtx()
   }
 
   function deleteConnection(connId) {
@@ -1024,23 +1050,47 @@ export default function DataPipeline() {
     setSelectedConnId(null)
   }
 
-  function addToolNode(tool) {
-    addNodeCountRef.current++
-    const col = (addNodeCountRef.current - 1) % 3
-    const row = Math.floor((addNodeCountRef.current - 1) / 3)
+  function addToolNode(tool, atX, atY) {
     nodeCounterRef.current++
     const isGate = tool.toolType === 'and-gate' || tool.toolType === 'or-gate'
+    let x, y
+    if (atX !== undefined && atY !== undefined) {
+      const w = isGate ? GATE_W : NODE_W
+      x = Math.max(4, atX - w / 2)
+      y = Math.max(4, atY - NODE_H / 2)
+    } else {
+      addNodeCountRef.current++
+      const col = (addNodeCountRef.current - 1) % 3
+      const row = Math.floor((addNodeCountRef.current - 1) / 3)
+      x = 60 + col * 240
+      y = 360 + row * 110
+    }
     setNodes(prev => [...prev, {
       id: nodeCounterRef.current,
       label: tool.label,
       sublabel: tool.sublabel,
-      x: 60 + col * 240,
-      y: 360 + row * 110,
+      x, y,
       type: tool.toolType,
       portLabel: tool.portLabel,
       notebook: null,
       ...(isGate && { nodeWidth: GATE_W }),
     }])
+  }
+
+  function onCanvasDragOver(e) {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  function onCanvasDrop(e) {
+    e.preventDefault()
+    const raw = e.dataTransfer.getData('application/aurora-tool')
+    if (!raw || !canvasRef.current) return
+    try {
+      const tool = JSON.parse(raw)
+      const rect = canvasRef.current.getBoundingClientRect()
+      addToolNode(tool, e.clientX - rect.left, e.clientY - rect.top)
+    } catch { /* ignore */ }
   }
 
   function saveConfig(form) {
@@ -1057,7 +1107,20 @@ export default function DataPipeline() {
       <div className="orchestrator-stage">
         {/* Top toolbar */}
         <div className="stage-toolbar">
-          <span className="pipeline-meta">production_etl_pipeline</span>
+          {editingTitle ? (
+            <input
+              className="pipeline-title-input"
+              value={pipelineName}
+              autoFocus
+              onChange={e => setPipelineName(e.target.value)}
+              onBlur={() => setEditingTitle(false)}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false) }}
+              onClick={e => e.stopPropagation()}
+            />
+          ) : (
+            <span className="pipeline-meta" title="Doppelklick zum Umbenennen"
+              onDoubleClick={() => setEditingTitle(true)}>{pipelineName}</span>
+          )}
 
           {connectingFrom !== null && (
             <div style={{ fontSize: 12, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1076,17 +1139,39 @@ export default function DataPipeline() {
           </button>
         </div>
 
+        {/* Ribbon tab bar */}
+        <div className="ribbon-tab-bar">
+          {[
+            { id: 'start',      label: 'Start' },
+            { id: 'einfügen',   label: 'Einfügen' },
+            { id: 'ausführen',  label: 'Ausführen' },
+            { id: 'ansicht',    label: 'Ansicht' },
+          ].map(t => (
+            <button key={t.id}
+              className={`ribbon-tab${ribbonTab === t.id ? ' active' : ''}`}
+              onClick={() => setRibbonTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
         {/* Ribbon */}
         <div className="ribbon-bar">
-          {TOOLBOX.map((section, si) => (
+          {ribbonTab === 'start' && TOOLBOX.map((section, si) => (
             <span key={section.title} style={{ display: 'contents' }}>
               {si > 0 && <div className="ribbon-sep" />}
               <div className="ribbon-section">
-                <div className="ribbon-section-label">{section.title}</div>
                 <div className="ribbon-items">
                   {section.items.map(tool => (
-                    <button key={tool.label} className="ribbon-item"
-                      title={tool.sublabel}
+                    <button
+                      key={tool.label}
+                      className="ribbon-item"
+                      title={`${tool.sublabel} · Ziehen oder klicken`}
+                      draggable
+                      onDragStart={e => {
+                        e.dataTransfer.effectAllowed = 'copy'
+                        e.dataTransfer.setData('application/aurora-tool', JSON.stringify(tool))
+                      }}
                       onClick={() => addToolNode(tool)}>
                       <ServiceIcon name={tool.label} size={28} />
                       <span>{tool.label}</span>
@@ -1096,8 +1181,7 @@ export default function DataPipeline() {
                     <button
                       className="ribbon-item ribbon-item--more"
                       title="Alle Quellen anzeigen"
-                      onClick={() => setShowSourcePicker(true)}
-                    >
+                      onClick={() => setShowSourcePicker(true)}>
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" />
                       </svg>
@@ -1105,9 +1189,130 @@ export default function DataPipeline() {
                     </button>
                   )}
                 </div>
+                <div className="ribbon-section-label">{section.title}</div>
               </div>
             </span>
           ))}
+
+          {ribbonTab === 'ausführen' && (<>
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item" style={{ color: '#22c55e' }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  <span>Ausführen</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg>
+                  <span>Pause</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z" /></svg>
+                  <span>Stoppen</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Steuerung</div>
+            </div>
+            <div className="ribbon-sep" />
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z" />
+                  </svg>
+                  <span>Planen</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M13 2.05v2.02c3.95.49 7 3.85 7 7.93 0 3.21-1.81 6-4.72 7.28L13 17v5l5-3-1.22-1.22C19.91 16.03 22 13.07 22 12c0-5.18-3.95-9.45-9-9.95zM11 2.05C5.95 2.55 2 6.82 2 12c0 1.07 2.09 4.03 5.22 5.78L6 19l5 3v-5l-2.28 2.28C6.81 18 5 15.21 5 12c0-4.08 3.05-7.44 7-7.93V2.05z" />
+                  </svg>
+                  <span>Trigger</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Zeitplan</div>
+            </div>
+            <div className="ribbon-sep" />
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20 8h-2.81c-.45-.78-1.07-1.45-1.82-1.96L17 4.41 15.59 3l-2.17 2.17C12.96 5.06 12.49 5 12 5c-.49 0-.96.06-1.41.17L8.41 3 7 4.41l1.62 1.63C7.88 6.55 7.26 7.22 6.81 8H4v2h2.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H4v2h2.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H20v-2h-2.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H20V8z" />
+                  </svg>
+                  <span>Debug</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4l5 2.18V11c0 3.5-2.33 6.79-5 7.93-2.67-1.14-5-4.43-5-7.93V7.18L12 5z" />
+                  </svg>
+                  <span>Validieren</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Diagnose</div>
+            </div>
+          </>)}
+
+          {ribbonTab === 'einfügen' && (<>
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item" onClick={() => addToolNode({ label: 'Kommentar', sublabel: 'Anmerkung', toolType: 'source', portLabel: '' })}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" /></svg>
+                  <span>Kommentar</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm18-4H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14z" /></svg>
+                  <span>Gruppe</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" /></svg>
+                  <span>Verknüpfung</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Objekte</div>
+            </div>
+            <div className="ribbon-sep" />
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" /></svg>
+                  <span>Notebook</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4c4.42 0 8-.9 8-2s-3.58-2-8-2-8 .9-8 2 3.58 2 8 2zm0 2c-4.42 0-8-.9-8-2v2c0 1.1 3.58 2 8 2s8-.9 8-2V4c0 1.1-3.58 2-8 2z"/></svg>
+                  <span>SQL Query</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Ressourcen</div>
+            </div>
+          </>)}
+
+          {ribbonTab === 'ansicht' && (<>
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+                  <span>Suchen</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6z" /></svg>
+                  <span>Fokus</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Navigation</div>
+            </div>
+            <div className="ribbon-sep" />
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 9l-1.5-1.5 2-2-1-1-2 2-1.5-1.5-1 2.82L13.68 10 15.5 9zm-7 6l1.5 1.5-2 2 1 1 2-2 1.5 1.5 1-2.82L10.32 14 8.5 15zM6 2v6H2v14h14v-6h4V2H6zm-2 18V10h10v10H4zm14-8h-2V4H8V2h10v10z" /></svg>
+                  <span>Auto-Layout</span>
+                </button>
+                <button className="ribbon-item">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.72V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.72c.57-.38 1-1 1-1.72V4c0-1.1-.9-2-2-2zm-5 12H9v-2h6v2zm3-4H6V8h12v2z" /></svg>
+                  <span>Raster</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Layout</div>
+            </div>
+          </>)}
         </div>
 
         {/* Canvas */}
@@ -1117,7 +1322,10 @@ export default function DataPipeline() {
           onMouseMove={onCanvasMouseMove}
           onMouseUp={onCanvasMouseUp}
           onClick={onCanvasClick}
-          onKeyDown={e => e.key === 'Escape' && setConnectingFromSync(null)}
+          onContextMenu={openCanvasCtx}
+          onDragOver={onCanvasDragOver}
+          onDrop={onCanvasDrop}
+          onKeyDown={e => { if (e.key === 'Escape') { setConnectingFromSync(null); closeCtx() } }}
           tabIndex={-1}
         >
           <svg className="connection-layer" style={{ overflow: 'visible' }}>
@@ -1170,7 +1378,8 @@ export default function DataPipeline() {
               <div key={node.id}
                 className={`canvas-node${isGate ? ' canvas-node--gate' : ''}`}
                 style={{ left: node.x, top: node.y, borderLeftColor: color, userSelect: 'none' }}
-                onMouseDown={e => onNodeMouseDown(e, node.id)}>
+                onMouseDown={e => onNodeMouseDown(e, node.id)}
+                onContextMenu={e => openNodeCtx(e, node.id)}>
 
                 {isGate ? (
                   <div className="gate-node-body">
@@ -1219,7 +1428,7 @@ export default function DataPipeline() {
       )}
       {saveDialogOpen && (
         <SaveDialog
-          pipelineName="production_etl_pipeline"
+          pipelineName={pipelineName}
           onClose={() => setSaveDialogOpen(false)}
           onSave={() => setSaveDialogOpen(false)}
         />
@@ -1229,6 +1438,60 @@ export default function DataPipeline() {
           onClose={() => setShowSourcePicker(false)}
           onAdd={addToolNode}
         />
+      )}
+
+      {/* Canvas / Node context menu */}
+      {ctxMenu.show && (
+        <div className="context-menu" style={{ left: ctxMenu.x, top: ctxMenu.y }}
+          onClick={e => e.stopPropagation()}>
+          {ctxMenu.type === 'node' ? (
+            <>
+              <div className="context-menu-item" onClick={() => {
+                const n = nodes.find(n => n.id === ctxMenu.nodeId)
+                if (n) { setConfigNode(n); closeCtx() }
+              }}>
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41L9.25 5.35C8.66 5.59 8.12 5.92 7.63 6.29L5.24 5.33c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.22-.07.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94L2.86 14.52c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.03-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" /></svg>
+                Konfigurieren
+              </div>
+              <div className="context-menu-separator" />
+              <div className="context-menu-item danger" onClick={() => deleteNode(ctxMenu.nodeId)}>
+                <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
+                Node löschen
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="context-menu-header">Neu hinzufügen</div>
+              <div className="context-menu-item" onClick={() => { setShowSourcePicker(true); closeCtx() }}>
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
+                Quelle hinzufügen…
+              </div>
+              {[
+                { label: 'Spark ETL', toolType: 'transform', sublabel: 'PySpark Notebook', portLabel: 'PySpark' },
+                { label: 'SQL Query', toolType: 'transform', sublabel: 'SparkSQL',          portLabel: 'SparkSQL' },
+                { label: 'AND',       toolType: 'and-gate',  sublabel: 'Alle Pfade aktiv',  portLabel: 'AND-Gatter' },
+                { label: 'OR',        toolType: 'or-gate',   sublabel: 'Min. ein Pfad',     portLabel: 'OR-Gatter' },
+              ].map(tool => (
+                <div key={tool.label} className="context-menu-item"
+                  onClick={() => { addToolNode(tool, ctxMenu.cx, ctxMenu.cy); closeCtx() }}>
+                  <ServiceIcon name={tool.label} size={14} />
+                  {tool.label === 'AND' ? 'AND-Gatter' : tool.label === 'OR' ? 'OR-Gatter' : tool.label}
+                </div>
+              ))}
+              <div className="context-menu-separator" />
+              {[
+                { label: 'Delta Lake', toolType: 'storage', sublabel: 'ACID Storage', portLabel: 'Delta' },
+                { label: 'Webhook',    toolType: 'sink',    sublabel: 'HTTP Push',    portLabel: 'REST'  },
+              ].map(tool => (
+                <div key={tool.label} className="context-menu-item"
+                  onClick={() => { addToolNode(tool, ctxMenu.cx, ctxMenu.cy); closeCtx() }}>
+                  <ServiceIcon name={tool.label} size={14} />
+                  {tool.label}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
       )}
     </>
   )
