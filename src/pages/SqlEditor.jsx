@@ -6,11 +6,124 @@ const WAREHOUSES = [
   { name: 'Dev-Sandbox-Warehouse', desc: 'Cost efficient' },
 ]
 
+const SAVE_TREE = [
+  { id: 1, name: 'Shared Pipelines',       type: 'folder' },
+  { id: 2, name: '├─ sql_queries',         type: 'folder', indent: 1 },
+  { id: 3, name: '│  customer_revenue.sql',type: 'file',   indent: 2 },
+  { id: 4, name: '├─ reports',             type: 'folder', indent: 1 },
+  { id: 5, name: 'Eigene Notebooks',       type: 'folder' },
+]
+
+// ── SQL syntax highlighting ───────────────────────────────────────────────────
+const SQL_KW_LIST = [
+  'SELECT','FROM','WHERE','AND','OR','NOT','IN','IS','NULL','AS','ON',
+  'JOIN','LEFT','RIGHT','INNER','OUTER','FULL','CROSS','GROUP','BY','ORDER',
+  'HAVING','LIMIT','OFFSET','INSERT','INTO','VALUES','UPDATE','SET','DELETE',
+  'CREATE','TABLE','DROP','ALTER','INDEX','VIEW','WITH','UNION','ALL','DISTINCT',
+  'EXISTS','BETWEEN','LIKE','CASE','WHEN','THEN','ELSE','END','DESC','ASC','TOP',
+  'PRIMARY','FOREIGN','KEY','REFERENCES','CONSTRAINT','DEFAULT','UNIQUE',
+  'COUNT','SUM','AVG','MIN','MAX','COALESCE','NULLIF','CAST','ISNULL','CONCAT',
+  'REPLACE','UPPER','LOWER','TRIM','LEN','LENGTH','ROUND','FLOOR','CEIL','ABS',
+  'NOW','YEAR','MONTH','DAY','OVER','PARTITION','ROW_NUMBER','RANK','DENSE_RANK',
+  'LAG','LEAD','FIRST_VALUE','LAST_VALUE','NTILE','PERCENT_RANK','CUME_DIST',
+  'CONVERT','SUBSTRING','CHARINDEX','FORMAT','DATEADD','DATEDIFF','GETDATE',
+]
+
+const SCHEMA_TABLES = [
+  'customer_transactions','sales_report','user_events','product_catalog',
+  'order_items','revenue_daily','regions','employees','departments',
+]
+
+const ALL_COMPLETIONS = [...SQL_KW_LIST, ...SCHEMA_TABLES]
+
+const SQL_KW_RE = new RegExp(`\\b(${SQL_KW_LIST.join('|')})\\b`, 'gi')
+
+function highlightSQL(raw) {
+  return raw
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .split('\n')
+    .map(line => {
+      const ci = line.indexOf('--')
+      const code = ci >= 0 ? line.slice(0, ci) : line
+      const comment = ci >= 0 ? `<span class="hl-comment">${line.slice(ci)}</span>` : ''
+      const hl = code
+        .replace(/('(?:[^'\\]|\\.)*')/g, '<span class="hl-string">$1</span>')
+        .replace(SQL_KW_RE, m => `<span class="hl-keyword">${m}</span>`)
+        .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="hl-number">$1</span>')
+      return hl + comment
+    })
+    .join('\n')
+}
+
+function SaveDialog({ queryName, onClose }) {
+  const [selectedFolder, setSelectedFolder] = useState(2)
+  const [filename, setFilename] = useState(queryName + '.sql')
+  const [saved, setSaved] = useState(false)
+
+  function handleSave() {
+    setSaved(true)
+    setTimeout(onClose, 900)
+  }
+
+  return (
+    <div className="node-config-overlay" onClick={onClose}>
+      <div className="node-config-panel" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
+        <div className="node-config-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--accent-blue)">
+              <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" />
+            </svg>
+            <span style={{ fontSize: 15, fontWeight: 700 }}>SQL-Abfrage speichern</span>
+          </div>
+          <button className="node-config-close" onClick={onClose}>×</button>
+        </div>
+        <div className="node-config-body">
+          <div className="config-field-group">
+            <div className="config-label">Speicherort</div>
+            <div className="save-dialog-tree">
+              {SAVE_TREE.map(item => (
+                <div key={item.id}
+                  className={`save-tree-item${selectedFolder === item.id ? ' st-selected' : ''}`}
+                  style={{ paddingLeft: 12 + (item.indent || 0) * 16 }}
+                  onClick={() => item.type === 'folder' && setSelectedFolder(item.id)}>
+                  {item.type === 'folder'
+                    ? <svg width="14" height="14" viewBox="0 0 24 24" fill="#ffca28"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" /></svg>
+                    : <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--text-muted)"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z" /></svg>}
+                  <span>{item.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="config-field-group">
+            <div className="config-label">Dateiname</div>
+            <input className="config-input" value={filename} onChange={e => setFilename(e.target.value)} />
+          </div>
+        </div>
+        <div className="node-config-footer">
+          <button className="btn-config-cancel" onClick={onClose}>Abbrechen</button>
+          <button className="btn-config-save"
+            style={saved ? { background: 'var(--success-color)' } : {}}
+            onClick={handleSave}>
+            {saved ? '✓ Gespeichert' : 'Speichern'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SqlEditor() {
   const [activeWarehouse, setActiveWarehouse] = useState(WAREHOUSES[0])
   const [showWarehouseDropdown, setShowWarehouseDropdown] = useState(false)
-  const [suggestStyle, setSuggestStyle] = useState({ display: 'none', left: 0, top: 0 })
   const [ribbonTab, setRibbonTab] = useState('abfrage')
+  const [showSaveDialog, setShowSaveDialog] = useState(false)
+  const [queryName, setQueryName] = useState('New_Query_1')
+  const [sqlCode, setSqlCode] = useState('SELECT *\nFROM customer_transactions\nWHERE amount > 1000;')
+  const [suggestions, setSuggestions] = useState([])
+  const [suggIdx, setSuggIdx] = useState(0)
+  const [caretPos, setCaretPos] = useState({ x: 0, y: 0 })
+  const sqlHlRef = useRef(null)
+  const sqlTextRef = useRef(null)
   const warehouseRef = useRef(null)
 
   useEffect(() => {
@@ -18,30 +131,101 @@ export default function SqlEditor() {
       if (warehouseRef.current && !warehouseRef.current.contains(e.target)) {
         setShowWarehouseDropdown(false)
       }
-      setSuggestStyle(prev => ({ ...prev, display: 'none' }))
+      if (sqlTextRef.current && !sqlTextRef.current.contains(e.target)) {
+        setSuggestions([])
+      }
     }
     document.addEventListener('click', handleOutside)
     return () => document.removeEventListener('click', handleOutside)
   }, [])
 
-  function handleSqlTyping(e) {
-    const text = e.currentTarget.innerText.toUpperCase()
-    if (text.trim().endsWith('SEL') || text.trim().endsWith('FRO')) {
-      const selection = window.getSelection()
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0)
-        const rect = range.getBoundingClientRect()
-        setSuggestStyle({ display: 'block', left: rect.left, top: rect.top + 20 })
-      }
-    } else if (e.key === 'Escape' || e.key === 'Enter') {
-      setSuggestStyle(prev => ({ ...prev, display: 'none' }))
+  function downloadSql() {
+    const blob = new Blob([sqlCode], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = queryName + '.sql'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function syncScroll(e) {
+    if (sqlHlRef.current) {
+      sqlHlRef.current.scrollTop = e.target.scrollTop
+      sqlHlRef.current.scrollLeft = e.target.scrollLeft
+    }
+  }
+
+  function getWordAtCursor(text, pos) {
+    const before = text.slice(0, pos)
+    const m = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/)
+    return m ? m[1] : ''
+  }
+
+  function computeCaretPos(textarea) {
+    const text = textarea.value.slice(0, textarea.selectionStart)
+    const lines = text.split('\n')
+    const lineIdx = lines.length - 1
+    const rect = textarea.getBoundingClientRect()
+    const lineH = 13 * 1.6
+    const scrollOffset = textarea.scrollTop
+    return {
+      x: rect.left + 20,
+      y: rect.top + 16 + (lineIdx + 1) * lineH - scrollOffset,
+    }
+  }
+
+  function handleSqlInput(e) {
+    const val = e.target.value
+    setSqlCode(val)
+    const word = getWordAtCursor(val, e.target.selectionStart)
+    if (word.length >= 2) {
+      const wUp = word.toUpperCase()
+      const matches = ALL_COMPLETIONS.filter(c => c.toUpperCase().startsWith(wUp) && c.toUpperCase() !== wUp)
+      setSuggestions(matches.slice(0, 8))
+      setSuggIdx(0)
+      if (matches.length > 0) setCaretPos(computeCaretPos(e.target))
+    } else {
+      setSuggestions([])
+    }
+  }
+
+  function applySuggestion(textarea, word, completion) {
+    const pos = textarea.selectionStart
+    const before = textarea.value.slice(0, pos)
+    const after = textarea.value.slice(pos)
+    const start = before.length - word.length
+    const newVal = before.slice(0, start) + completion + after
+    setSqlCode(newVal)
+    setSuggestions([])
+    setTimeout(() => {
+      textarea.focus()
+      const newPos = start + completion.length
+      textarea.setSelectionRange(newPos, newPos)
+    }, 0)
+  }
+
+  function handleSqlKeyDown(e) {
+    if (suggestions.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSuggIdx(i => (i + 1) % suggestions.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSuggIdx(i => (i - 1 + suggestions.length) % suggestions.length)
+    } else if (e.key === 'Tab' || e.key === 'Enter') {
+      if (e.key === 'Tab') e.preventDefault()
+      const word = getWordAtCursor(e.target.value, e.target.selectionStart)
+      applySuggestion(e.target, word, suggestions[suggIdx])
+    } else if (e.key === 'Escape') {
+      setSuggestions([])
     }
   }
 
   return (
     <main className="explorer-canvas">
       <header className="workspace-header sql-workspace">
-        <div className="editor-title">SQL Query Editor - New_Query_1</div>
+        <div className="editor-title">SQL Query Editor — {queryName}</div>
 
         <div className="warehouse-switcher-container" ref={warehouseRef}>
           <div
@@ -70,22 +254,27 @@ export default function SqlEditor() {
         </div>
       </header>
 
-      <div
-        className="suggestion-box"
-        style={{ position: 'fixed', ...suggestStyle }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="suggest-item selected" onClick={() => setSuggestStyle(p => ({ ...p, display: 'none' }))}>
-          <span>
-            <strong style={{ color: '#c678dd' }}>SELECT</strong> * <strong style={{ color: '#c678dd' }}>FROM</strong>
-          </span>
-          <span className="suggest-type">Keyword</span>
+      {suggestions.length > 0 && (
+        <div
+          className="suggestion-box"
+          style={{ position: 'fixed', left: caretPos.x, top: caretPos.y, display: 'block' }}
+          onMouseDown={e => e.preventDefault()}
+        >
+          {suggestions.map((s, i) => (
+            <div
+              key={s}
+              className={`suggest-item${i === suggIdx ? ' selected' : ''}`}
+              onClick={() => {
+                const word = getWordAtCursor(sqlTextRef.current.value, sqlTextRef.current.selectionStart)
+                applySuggestion(sqlTextRef.current, word, s)
+              }}
+            >
+              <span>{s}</span>
+              <span className="suggest-type">{SQL_KW_LIST.includes(s.toUpperCase()) ? 'Keyword' : 'Tabelle'}</span>
+            </div>
+          ))}
         </div>
-        <div className="suggest-item" onClick={() => setSuggestStyle(p => ({ ...p, display: 'none' }))}>
-          <span><strong style={{ color: '#61afef' }}>customer_transactions</strong></span>
-          <span className="suggest-type">Tabelle (OnPrem)</span>
-        </div>
-      </div>
+      )}
 
       {/* Ribbon tab bar */}
       <div className="ribbon-tab-bar">
@@ -142,6 +331,24 @@ export default function SqlEditor() {
               </button>
             </div>
             <div className="ribbon-section-label">Abfragen</div>
+          </div>
+          <div className="ribbon-sep" />
+          <div className="ribbon-section">
+            <div className="ribbon-items">
+              <button className="ribbon-item" onClick={() => setShowSaveDialog(true)}>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" />
+                </svg>
+                <span>Speichern</span>
+              </button>
+              <button className="ribbon-item" onClick={downloadSql}>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+                <span>Herunterladen</span>
+              </button>
+            </div>
+            <div className="ribbon-section-label">Datei</div>
           </div>
         </>)}
 
@@ -212,16 +419,26 @@ export default function SqlEditor() {
 
       <section className="sql-editor-container">
         <div className="editor-card">
-          <div
-            className="sql-code-area"
-            contentEditable
-            suppressContentEditableWarning
-            spellCheck={false}
-            onKeyUp={handleSqlTyping}
-            dangerouslySetInnerHTML={{
-              __html: `<span class="code-keyword">SELECT</span> * <span class="code-keyword">FROM</span> <span class="code-table-name">customer_transactions</span> <span class="code-keyword">WHERE</span> amount > <span class="code-string">1000</span>;`,
-            }}
-          />
+          <div className="code-editor-wrap" style={{ minHeight: 220 }}>
+            <pre
+              ref={sqlHlRef}
+              className="code-editor-highlight"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: highlightSQL(sqlCode) + '\n' }}
+            />
+            <textarea
+              ref={sqlTextRef}
+              className="code-editor-textarea"
+              value={sqlCode}
+              onChange={handleSqlInput}
+              onKeyDown={handleSqlKeyDown}
+              onScroll={syncScroll}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </div>
           <button className="run-fab" title="Query ausführen (Ctrl+Enter)">
             <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
           </button>
@@ -255,6 +472,13 @@ export default function SqlEditor() {
           </table>
         </div>
       </section>
+
+      {showSaveDialog && (
+        <SaveDialog
+          queryName={queryName}
+          onClose={() => setShowSaveDialog(false)}
+        />
+      )}
     </main>
   )
 }

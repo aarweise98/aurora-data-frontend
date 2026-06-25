@@ -153,6 +153,7 @@ export default function FileBrowser() {
   const [ribbonTab,   setRibbonTab]   = useState('start')
 
   const renameInputRef = useRef(null)
+  const uploadInputRef = useRef(null)
 
   const [fs, setFs] = quickAccess === 'shared'
     ? [sharedFs, setSharedFs]
@@ -256,6 +257,38 @@ export default function FileBrowser() {
   }
 
   function doUnpin(key) { setPinnedItems(prev => prev.filter(p => p._key !== key)) }
+
+  // ── Upload ───────────────────────────────────────────────────────────────────
+  function handleUploadFiles(e) {
+    const files = Array.from(e.target.files || [])
+    files.forEach(file => {
+      idRef.current++
+      const isNotebook = file.name.endsWith('.ipynb') || file.name.endsWith('.py')
+      const isSql = file.name.endsWith('.sql')
+      addItem({
+        id: idRef.current,
+        name: file.name.replace(/\.[^.]+$/, ''),
+        type: isSql ? 'notebook-sql' : isNotebook ? 'notebook-py' : 'notebook-py',
+        modified: 'Gerade eben',
+        size: file.size < 1024 ? `${file.size} B` : `${(file.size / 1024).toFixed(0)} KB`,
+        creator: 'Aaron Weise',
+      })
+    })
+    e.target.value = ''
+  }
+
+  // ── Download ─────────────────────────────────────────────────────────────────
+  function doDownload(item) {
+    const content = `# ${item.name}\n# Heruntergeladen aus Aurora Data Platform\n`
+    const ext = item.type === 'notebook-sql' ? 'sql' : 'py'
+    const blob = new Blob([content], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${item.name}.${ext}`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   // ── Drag & Drop ──────────────────────────────────────────────────────────────
   function moveItemIntoFolder(draggedId, targetFolderId) {
@@ -461,6 +494,29 @@ export default function FileBrowser() {
                 </button>
               </div>
               <div className="ribbon-section-label">Verwalten</div>
+            </div>
+            <div className="ribbon-sep" />
+            {/* Dateien: Upload & Download */}
+            <div className="ribbon-section">
+              <div className="ribbon-items">
+                <button className="ribbon-item"
+                  onClick={() => uploadInputRef.current?.click()}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7v2h14v-2H5z" transform="scale(1,-1) translate(0,-24)" />
+                    <path d="M5 18v2h14v-2H5zM12 3L5 10h4v6h6v-6h4z" />
+                  </svg>
+                  <span>Hochladen</span>
+                </button>
+                <button className="ribbon-item"
+                  style={{ opacity: (selectedItem && selectedItem.type !== 'folder') ? 1 : 0.4, pointerEvents: (selectedItem && selectedItem.type !== 'folder') ? 'auto' : 'none' }}
+                  onClick={() => selectedItem && selectedItem.type !== 'folder' && doDownload(selectedItem)}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                  </svg>
+                  <span>Herunterladen</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Dateien</div>
             </div>
             <div className="ribbon-sep" />
             {/* Ansicht (quick toggle in Start tab) */}
@@ -712,6 +768,16 @@ export default function FileBrowser() {
         </div>
       </main>
 
+      {/* Hidden file upload input */}
+      <input
+        ref={uploadInputRef}
+        type="file"
+        multiple
+        style={{ display: 'none' }}
+        onChange={handleUploadFiles}
+        accept=".py,.sql,.ipynb,.txt,.csv,.json"
+      />
+
       {/* Context menu */}
       {ctxMenu.show && (
         <div className="context-menu"
@@ -746,6 +812,12 @@ export default function FileBrowser() {
                 <svg viewBox="0 0 24 24"><path d="M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z" /></svg>
                 Einfügen{clipboard ? ` (${clipboard.item.name})` : ''}
               </div>
+              {ctxMenu.item && ctxMenu.item.type !== 'folder' && (
+                <div className="context-menu-item" onClick={() => ctxDo(() => doDownload(ctxMenu.item))}>
+                  <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg>
+                  Herunterladen
+                </div>
+              )}
               <div className="context-menu-separator" />
               <div className="context-menu-item" onClick={() => ctxDo(() => startRename(ctxMenu.item))}>
                 <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>

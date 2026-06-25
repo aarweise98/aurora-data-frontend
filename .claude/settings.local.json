@@ -2,7 +2,19 @@
   "permissions": {
     "allow": [
       "Bash(npx vite *)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "WebSearch",
+      "WebFetch(domain:logos.fandom.com)",
+      "WebFetch(domain:debruyn.dev)",
+      "WebFetch(domain:davidalzamendi.com)",
+      "WebFetch(domain:www.microsoft.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:icons8.com)",
+      "WebFetch(domain:blog.fabric.microsoft.com)",
+      "WebFetch(domain:community.fabric.microsoft.com)",
+      "WebFetch(domain:en.wikipedia.org)"
     ]
   }
 }

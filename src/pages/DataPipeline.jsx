@@ -153,11 +153,22 @@ function WebhookIcon({ s = 28 }) {
 
 // ── Icons: new ────────────────────────────────────────────────────────────────
 function FabricIcon({ s = 28 }) {
+  // Microsoft Fabric logo: "F" lettermark on teal-to-blue gradient
   return (
     <svg width={s} height={s} viewBox="0 0 28 28">
-      <rect x="2" y="2" width="24" height="24" rx="5" fill="#742774" />
-      <path d="M7 8 L14 14 L7 20" stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M14 8 L21 14 L14 20" stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.65" />
+      <defs>
+        <linearGradient id="fabricGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#0091C7" />
+          <stop offset="100%" stopColor="#0040A0" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="24" height="24" rx="5" fill="url(#fabricGrad)" />
+      {/* "F" lettermark — vertical bar */}
+      <rect x="7"  y="7"  width="3.5" height="14" rx="1" fill="white" />
+      {/* "F" top horizontal bar */}
+      <rect x="7"  y="7"  width="13" height="3.5" rx="1" fill="white" />
+      {/* "F" middle horizontal bar */}
+      <rect x="7"  y="13" width="9"  height="3.5" rx="1" fill="white" />
     </svg>
   )
 }
@@ -438,7 +449,7 @@ const SOURCE_CATALOG = [
       { label: 'Amazon Redshift',toolType: 'source', sublabel: 'AWS DWH',       portLabel: 'JDBC Driver',   iconColor: '#8C4FFF' },
       { label: 'Snowflake',      toolType: 'source', sublabel: 'Cloud DWH',     portLabel: 'JDBC Driver',   iconColor: '#29B5E8' },
       { label: 'BigQuery',       toolType: 'source', sublabel: 'Google Cloud',  portLabel: 'BigQuery API',  iconColor: '#4285F4' },
-      { label: 'Cosmos DB',      toolType: 'source', sublabel: 'Azure NoSQL',   portLabel: 'Cosmos SDK',    iconColor: '#0078D4' },
+      { label: 'Cosmos DB',      toolType: 'source', sublabel: 'Azure NoSQL',   portLabel: 'Cosmos SDK',    iconColor: '#0091C7' },
       { label: 'DynamoDB',       toolType: 'source', sublabel: 'AWS NoSQL',     portLabel: 'AWS SDK',       iconColor: '#FF9900' },
       { label: 'Firestore',      toolType: 'source', sublabel: 'Google Cloud',  portLabel: 'Firestore SDK', iconColor: '#FFCA28' },
       { label: 'MongoDB Atlas',  toolType: 'source', sublabel: 'Cloud MongoDB', portLabel: 'MongoDB Driver',iconColor: '#00ED64' },
@@ -447,14 +458,14 @@ const SOURCE_CATALOG = [
   {
     category: 'Data Platforms',
     items: [
-      { label: 'Microsoft Fabric', toolType: 'source', sublabel: 'OneLake',      portLabel: 'Fabric API',   iconColor: '#742774' },
+      { label: 'Microsoft Fabric', toolType: 'source', sublabel: 'OneLake',      portLabel: 'Fabric API',   iconColor: '#0091C7' },
       { label: 'Azure Databricks', toolType: 'source', sublabel: 'Lakehouse',    portLabel: 'JDBC/REST',    iconColor: '#FF3621' },
       { label: 'Databricks',       toolType: 'source', sublabel: 'Lakehouse',    portLabel: 'JDBC/REST',    iconColor: '#FF3621' },
-      { label: 'Azure Synapse',    toolType: 'source', sublabel: 'Analytics',    portLabel: 'Synapse Link', iconColor: '#0078D4' },
+      { label: 'Azure Synapse',    toolType: 'source', sublabel: 'Analytics',    portLabel: 'Synapse Link', iconColor: '#0091C7' },
       { label: 'SAP BW',           toolType: 'source', sublabel: 'SAP Analytics',portLabel: 'RFC/BAPI',     iconColor: '#0070F2' },
       { label: 'SAP HANA',         toolType: 'source', sublabel: 'In-Memory DB', portLabel: 'JDBC Driver',  iconColor: '#0070F2' },
       { label: 'SAP S/4HANA',      toolType: 'source', sublabel: 'SAP ERP',      portLabel: 'OData/RFC',    iconColor: '#0070F2' },
-      { label: 'Dataverse',        toolType: 'source', sublabel: 'Power Platform',portLabel: 'Dataverse API',iconColor: '#742774' },
+      { label: 'Dataverse',        toolType: 'source', sublabel: 'Power Platform',portLabel: 'Dataverse API',iconColor: '#0091C7' },
     ],
   },
   {
@@ -478,21 +489,21 @@ const SOURCE_CATALOG = [
       { label: 'SOAP',        toolType: 'source', sublabel: 'Web Service',   portLabel: 'WSDL/SOAP',  iconColor: '#8B4513' },
       { label: 'gRPC',        toolType: 'source', sublabel: 'RPC Framework', portLabel: 'gRPC',       iconColor: '#244C5A' },
       { label: 'GitHub',      toolType: 'source', sublabel: 'Git API',       portLabel: 'GitHub API', iconColor: '#24292E' },
-      { label: 'Azure DevOps',toolType: 'source', sublabel: 'ALM Platform',  portLabel: 'ADO API',    iconColor: '#0078D4' },
+      { label: 'Azure DevOps',toolType: 'source', sublabel: 'ALM Platform',  portLabel: 'ADO API',    iconColor: '#0091C7' },
       { label: 'Jira',        toolType: 'source', sublabel: 'Issue Tracker', portLabel: 'Jira API',   iconColor: '#0052CC' },
     ],
   },
   {
     category: 'Dateien & Object Storage',
     items: [
-      { label: 'Azure Blob Storage',toolType: 'source', sublabel: 'Azure Storage',  portLabel: 'Azure SDK',    iconColor: '#0078D4' },
+      { label: 'Azure Blob Storage',toolType: 'source', sublabel: 'Azure Storage',  portLabel: 'Azure SDK',    iconColor: '#0091C7' },
       { label: 'Amazon S3',         toolType: 'source', sublabel: 'AWS Object Store',portLabel: 'S3 API',       iconColor: '#FF9900' },
-      { label: 'ADLS Gen2',         toolType: 'source', sublabel: 'Azure Data Lake', portLabel: 'ABFS',         iconColor: '#0078D4' },
+      { label: 'ADLS Gen2',         toolType: 'source', sublabel: 'Azure Data Lake', portLabel: 'ABFS',         iconColor: '#0091C7' },
       { label: 'Google Cloud Storage',toolType:'source', sublabel: 'GCS Bucket',     portLabel: 'GCS SDK',      iconColor: '#4285F4' },
       { label: 'SFTP',              toolType: 'source', sublabel: 'File Transfer',   portLabel: 'SFTP',         iconColor: '#666666' },
       { label: 'FTP',               toolType: 'source', sublabel: 'File Transfer',   portLabel: 'FTP',          iconColor: '#888888' },
       { label: 'SharePoint Files',  toolType: 'source', sublabel: 'MS365 Files',     portLabel: 'Graph API',    iconColor: '#038387' },
-      { label: 'OneDrive',          toolType: 'source', sublabel: 'MS365 Storage',   portLabel: 'Graph API',    iconColor: '#0078D4' },
+      { label: 'OneDrive',          toolType: 'source', sublabel: 'MS365 Storage',   portLabel: 'Graph API',    iconColor: '#0091C7' },
     ],
   },
   {
@@ -511,7 +522,7 @@ const SOURCE_CATALOG = [
     items: [
       { label: 'Salesforce',   toolType: 'source', sublabel: 'CRM Platform',  portLabel: 'Salesforce API', iconColor: '#00A1E0' },
       { label: 'HubSpot',      toolType: 'source', sublabel: 'CRM Platform',  portLabel: 'HubSpot API',    iconColor: '#FF7A59' },
-      { label: 'Dynamics 365', toolType: 'source', sublabel: 'MS CRM/ERP',    portLabel: 'OData/REST',     iconColor: '#0078D4' },
+      { label: 'Dynamics 365', toolType: 'source', sublabel: 'MS CRM/ERP',    portLabel: 'OData/REST',     iconColor: '#0091C7' },
       { label: 'ServiceNow',   toolType: 'source', sublabel: 'ITSM Platform', portLabel: 'REST API',       iconColor: '#62D84E' },
       { label: 'Zendesk',      toolType: 'source', sublabel: 'Support CRM',   portLabel: 'Zendesk API',    iconColor: '#03363D' },
       { label: 'Marketo',      toolType: 'source', sublabel: 'Marketing Auto',portLabel: 'REST API',       iconColor: '#5C4395' },
@@ -523,7 +534,7 @@ const SOURCE_CATALOG = [
     items: [
       { label: 'SAP ECC',          toolType: 'source', sublabel: 'SAP ERP',       portLabel: 'RFC/BAPI',   iconColor: '#0070F2' },
       { label: 'SAP S/4HANA',      toolType: 'source', sublabel: 'SAP Next-Gen',  portLabel: 'OData/RFC',  iconColor: '#0070F2' },
-      { label: 'MS Dynamics AX',   toolType: 'source', sublabel: 'Finance & Ops', portLabel: 'OData REST', iconColor: '#0078D4' },
+      { label: 'MS Dynamics AX',   toolType: 'source', sublabel: 'Finance & Ops', portLabel: 'OData REST', iconColor: '#0091C7' },
       { label: 'Oracle EBS',       toolType: 'source', sublabel: 'Oracle ERP',    portLabel: 'JDBC/REST',  iconColor: '#F80000' },
       { label: 'Sage',             toolType: 'source', sublabel: 'ERP/Finance',   portLabel: 'REST API',   iconColor: '#00DC82' },
     ],
@@ -926,6 +937,163 @@ function SourcePickerModal({ onClose, onAdd }) {
   )
 }
 
+// ── Python syntax highlighter ─────────────────────────────────────────────────
+const PY_KEYWORDS = /\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|pass|break|continue|yield|lambda|async|await|raise|del|global|nonlocal|assert|in|is|not|and|or)\b/g
+const PY_LITERALS = /\b(True|False|None)\b/g
+const PY_BUILTINS = /\b(print|len|range|list|dict|set|tuple|str|int|float|bool|type|isinstance|hasattr|getattr|setattr|super|self|cls|spark|SparkSession|DataFrame)\b/g
+const PY_NUMBERS  = /\b(\d+\.?\d*)\b/g
+const PY_DECO     = /(@\w+)/g
+
+function highlightPython(raw) {
+  return raw
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .split('\n')
+    .map(line => {
+      const ci = line.indexOf('#')
+      const code = ci >= 0 ? line.slice(0, ci) : line
+      const comment = ci >= 0 ? `<span class="hl-comment">${line.slice(ci)}</span>` : ''
+      const hl = code
+        .replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|"""[\s\S]*?"""|'''[\s\S]*?''')/g,
+          '<span class="hl-string">$1</span>')
+        .replace(PY_DECO, '<span class="hl-decorator">$1</span>')
+        .replace(PY_KEYWORDS, '<span class="hl-keyword">$1</span>')
+        .replace(PY_LITERALS, '<span class="hl-builtin">$1</span>')
+        .replace(PY_BUILTINS, '<span class="hl-builtin">$1</span>')
+        .replace(PY_NUMBERS,  '<span class="hl-number">$1</span>')
+      return hl + comment
+    })
+    .join('\n')
+}
+
+// ── Default code templates per node type ─────────────────────────────────────
+function defaultNodeCode(node) {
+  if (node.type === 'source') return `# ${node.label} – Verbindungskonfiguration
+host     = "db.intern.example.com"
+port     = 5432
+database = "prod_db"
+username = "etl_user"
+password = "***"
+
+# Abfrage
+query = """
+  SELECT *
+  FROM orders
+  WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
+"""`
+  if (node.type === 'transform') return `from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+spark = SparkSession.builder.appName("${node.label}").getOrCreate()
+
+# Eingabedaten laden
+df = spark.table("bronze.source_table")
+
+# Transformation
+result = (
+    df
+    .filter(F.col("amount") > 1000)
+    .withColumn("processed_at", F.current_timestamp())
+    .groupBy("region")
+    .agg(F.sum("amount").alias("total_amount"))
+)
+
+# Speichern
+result.write.mode("overwrite").saveAsTable("silver.${node.label.toLowerCase().replace(/\s/g, '_')}")`
+  if (node.type === 'storage') return `# ${node.label} – Speicherkonfiguration
+path   = "abfss://container@storage.dfs.core.windows.net/data/"
+format = "delta"
+mode   = "overwrite"
+
+# Optionen
+options = {
+    "mergeSchema": "true",
+    "overwriteSchema": "false",
+}`
+  if (node.type === 'sink') return `# ${node.label} – Ausgabekonfiguration
+endpoint = "https://api.example.com/webhook"
+method   = "POST"
+headers  = {
+    "Content-Type":  "application/json",
+    "Authorization": "Bearer {token}",
+}
+payload_template = {
+    "event": "pipeline_complete",
+    "data":  "{{results}}",
+}`
+  if (node.type === 'and-gate' || node.type === 'or-gate') return `# ${node.label}-Gatter – Bedingungslogik
+# Gibt True zurück wenn ${node.type === 'and-gate' ? 'alle Eingaben aktiv sind' : 'mindestens eine Eingabe aktiv ist'}
+
+def evaluate(inputs: list[bool]) -> bool:
+    return ${node.type === 'and-gate' ? 'all(inputs)' : 'any(inputs)'}`
+  return `# ${node.label}\n# Code hier einfügen`
+}
+
+// ── Code editor modal ─────────────────────────────────────────────────────────
+function CodeEditorModal({ node, onClose, onSave }) {
+  const [code, setCode] = useState(node.code || defaultNodeCode(node))
+  const color = TYPE_COLORS[node.type] || TYPE_COLORS.transform
+  const hlRef = useRef(null)
+
+  function syncScroll(e) {
+    if (hlRef.current) {
+      hlRef.current.scrollTop = e.target.scrollTop
+      hlRef.current.scrollLeft = e.target.scrollLeft
+    }
+  }
+
+  return (
+    <div className="node-config-overlay" onClick={onClose}>
+      <div className="node-config-panel code-editor-panel" onClick={e => e.stopPropagation()}>
+        <div className="node-config-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 4, height: 34, borderRadius: 2, background: color, flexShrink: 0 }} />
+            <ServiceIcon name={node.label} size={32} fallbackColor={color} />
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{node.label} — Code</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                Advanced Mode · {node.type} · {node.portLabel}
+              </div>
+            </div>
+          </div>
+          <button className="node-config-close" onClick={onClose}>×</button>
+        </div>
+
+        <div className="code-editor-wrap">
+          <pre
+            ref={hlRef}
+            className="code-editor-highlight"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: highlightPython(code) + '\n' }}
+          />
+          <textarea
+            className="code-editor-textarea"
+            value={code}
+            onChange={e => setCode(e.target.value)}
+            onScroll={syncScroll}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </div>
+
+        <div className="node-config-footer">
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+            </svg>
+            Strg+S zum Speichern
+          </div>
+          <button className="btn-config-cancel" onClick={onClose}>Abbrechen</button>
+          <button className="btn-config-save" onClick={() => { onSave({ ...node, code }); onClose() }}>
+            Speichern
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function DataPipeline() {
   const [nodes, setNodes] = useState(INITIAL_NODES)
@@ -934,6 +1102,8 @@ export default function DataPipeline() {
   const [connectingFrom, setConnectingFrom] = useState(null)
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const [configNode, setConfigNode] = useState(null)
+  const [codeEditorNode, setCodeEditorNode] = useState(null)
+  const [advancedMode, setAdvancedMode] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const [showSourcePicker, setShowSourcePicker] = useState(false)
   const [ribbonTab,    setRibbonTab]    = useState('start')
@@ -1003,7 +1173,10 @@ export default function DataPipeline() {
           setConnectingFromSync(null)
         } else {
           const node = nodes.find(n => n.id === nodeId)
-          if (node) setConfigNode(node)
+          if (node) {
+            if (advancedMode) setCodeEditorNode(node)
+            else setConfigNode(node)
+          }
         }
       }
     }
@@ -1098,6 +1271,10 @@ export default function DataPipeline() {
     setConfigNode(null)
   }
 
+  function saveCode(updated) {
+    setNodes(prev => prev.map(n => n.id === updated.id ? updated : n))
+  }
+
   const nodeMap = Object.fromEntries(nodes.map(n => [n.id, n]))
   const connectingFromNode = connectingFrom !== null ? nodeMap[connectingFrom] : null
   const previewFrom = connectingFromNode ? getOutPort(connectingFromNode) : null
@@ -1122,6 +1299,16 @@ export default function DataPipeline() {
               onDoubleClick={() => setEditingTitle(true)}>{pipelineName}</span>
           )}
 
+          {advancedMode && (
+            <div style={{ fontSize: 12, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: 6,
+              background: 'rgba(0,188,242,0.1)', border: '1px solid rgba(0,188,242,0.3)',
+              borderRadius: 6, padding: '3px 10px' }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
+              </svg>
+              Advanced Mode aktiv — Node klicken öffnet Code-Editor
+            </div>
+          )}
           {connectingFrom !== null && (
             <div style={{ fontSize: 12, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent-cyan)', display: 'inline-block' }} />
@@ -1287,6 +1474,21 @@ export default function DataPipeline() {
           {ribbonTab === 'ansicht' && (<>
             <div className="ribbon-section">
               <div className="ribbon-items">
+                <button
+                  className={`ribbon-item${advancedMode ? ' ribbon-item--active' : ''}`}
+                  title="Advanced Mode: Klick auf Node öffnet Code-Editor statt Konfiguration"
+                  onClick={() => setAdvancedMode(v => !v)}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
+                  </svg>
+                  <span>Advanced Mode</span>
+                </button>
+              </div>
+              <div className="ribbon-section-label">Modus</div>
+            </div>
+            <div className="ribbon-sep" />
+            <div className="ribbon-section">
+              <div className="ribbon-items">
                 <button className="ribbon-item">
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
                   <span>Suchen</span>
@@ -1426,6 +1628,14 @@ export default function DataPipeline() {
           onSave={saveConfig}
         />
       )}
+      {codeEditorNode && (
+        <CodeEditorModal
+          key={`code-${codeEditorNode.id}`}
+          node={codeEditorNode}
+          onClose={() => setCodeEditorNode(null)}
+          onSave={saveCode}
+        />
+      )}
       {saveDialogOpen && (
         <SaveDialog
           pipelineName={pipelineName}
@@ -1452,6 +1662,13 @@ export default function DataPipeline() {
               }}>
                 <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41L9.25 5.35C8.66 5.59 8.12 5.92 7.63 6.29L5.24 5.33c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.22-.07.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94L2.86 14.52c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.03-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" /></svg>
                 Konfigurieren
+              </div>
+              <div className="context-menu-item" onClick={() => {
+                const n = nodes.find(n => n.id === ctxMenu.nodeId)
+                if (n) { setCodeEditorNode(n); closeCtx() }
+              }}>
+                <svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" /></svg>
+                Advanced Mode — Code bearbeiten
               </div>
               <div className="context-menu-separator" />
               <div className="context-menu-item danger" onClick={() => deleteNode(ctxMenu.nodeId)}>
