@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 
 // ── Colors ────────────────────────────────────────────────────────────────────
 const TYPE_COLORS = {
@@ -1031,6 +1031,7 @@ def evaluate(inputs: list[bool]) -> bool:
 // ── Code editor modal ─────────────────────────────────────────────────────────
 function CodeEditorModal({ node, onClose, onSave }) {
   const [code, setCode] = useState(node.code || defaultNodeCode(node))
+  const [saved, setSaved] = useState(false)
   const color = TYPE_COLORS[node.type] || TYPE_COLORS.transform
   const hlRef = useRef(null)
 
@@ -1038,6 +1039,28 @@ function CodeEditorModal({ node, onClose, onSave }) {
     if (hlRef.current) {
       hlRef.current.scrollTop = e.target.scrollTop
       hlRef.current.scrollLeft = e.target.scrollLeft
+    }
+  }
+
+  function handleSave() {
+    onSave({ ...node, code })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1800)
+  }
+
+  function handleKeyDown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault()
+      handleSave()
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const ta = e.target
+      const start = ta.selectionStart
+      const end = ta.selectionEnd
+      const next = code.slice(0, start) + '    ' + code.slice(end)
+      setCode(next)
+      setTimeout(() => ta.setSelectionRange(start + 4, start + 4), 0)
     }
   }
 
@@ -1070,6 +1093,7 @@ function CodeEditorModal({ node, onClose, onSave }) {
             value={code}
             onChange={e => setCode(e.target.value)}
             onScroll={syncScroll}
+            onKeyDown={handleKeyDown}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
@@ -1078,15 +1102,21 @@ function CodeEditorModal({ node, onClose, onSave }) {
         </div>
 
         <div className="node-config-footer">
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 12, color: saved ? 'var(--success-color)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6, transition: 'color 0.2s' }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+              {saved
+                ? <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+                : <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />}
             </svg>
-            Strg+S zum Speichern
+            {saved ? 'Gespeichert' : 'Strg+S zum Speichern'}
           </div>
-          <button className="btn-config-cancel" onClick={onClose}>Abbrechen</button>
-          <button className="btn-config-save" onClick={() => { onSave({ ...node, code }); onClose() }}>
-            Speichern
+          <button className="btn-config-cancel" onClick={onClose}>Schließen</button>
+          <button
+            className="btn-config-save"
+            style={saved ? { background: 'var(--success-color)' } : {}}
+            onClick={handleSave}
+          >
+            {saved ? '✓ Gespeichert' : 'Speichern'}
           </button>
         </div>
       </div>
@@ -1117,6 +1147,22 @@ export default function DataPipeline() {
   const draggingRef = useRef(null)
   const dragStartRef = useRef(null)
   const canvasRef = useRef(null)
+  const viewTransformRef = useRef({ x: 0, y: 0, scale: 1 })
+  const panningRef = useRef(null)
+  const wheelHandlerRef = useRef(null)
+
+  const [viewTransform, setViewTransform] = useState({ x: 0, y: 0, scale: 1 })
+
+  function applyTransform(next) {
+    viewTransformRef.current = next
+    setViewTransform(next)
+  }
+
+  // Converts a screen point (relative to canvasRef rect) to canvas space
+  function toCanvas(sx, sy) {
+    const { x: tx, y: ty, scale } = viewTransformRef.current
+    return { x: (sx - tx) / scale, y: (sy - ty) / scale }
+  }
 
   const connectingFromRef = useRef(null)
   function setConnectingFromSync(val) {
@@ -1130,11 +1176,23 @@ export default function DataPipeline() {
     const node = nodes.find(n => n.id === nodeId)
     if (!node || !canvasRef.current) return
     const rect = canvasRef.current.getBoundingClientRect()
+    const cp = toCanvas(e.clientX - rect.left, e.clientY - rect.top)
     dragStartRef.current = { x: e.clientX, y: e.clientY }
     draggingRef.current = {
       nodeId,
-      offsetX: e.clientX - rect.left - node.x,
-      offsetY: e.clientY - rect.top - node.y,
+      offsetX: cp.x - node.x,
+      offsetY: cp.y - node.y,
+    }
+  }
+
+  function onCanvasMouseDown(e) {
+    if (e.button !== 0) return
+    if (canvasRef.current) canvasRef.current.style.cursor = 'grabbing'
+    panningRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startTx: viewTransformRef.current.x,
+      startTy: viewTransformRef.current.y,
     }
   }
 
@@ -1142,18 +1200,28 @@ export default function DataPipeline() {
     if (draggingRef.current && canvasRef.current) {
       const { nodeId, offsetX, offsetY } = draggingRef.current
       const rect = canvasRef.current.getBoundingClientRect()
+      const cp = toCanvas(e.clientX - rect.left, e.clientY - rect.top)
       setNodes(prev => prev.map(n =>
         n.id === nodeId
-          ? { ...n, x: Math.max(4, e.clientX - rect.left - offsetX), y: Math.max(4, e.clientY - rect.top - offsetY) }
+          ? { ...n, x: Math.max(4, cp.x - offsetX), y: Math.max(4, cp.y - offsetY) }
           : n
       ))
+    } else if (panningRef.current) {
+      const { startX, startY, startTx, startTy } = panningRef.current
+      applyTransform({
+        x: startTx + e.clientX - startX,
+        y: startTy + e.clientY - startY,
+        scale: viewTransformRef.current.scale,
+      })
     } else if (connectingFromRef.current !== null && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect()
-      setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top })
+      const cp = toCanvas(e.clientX - rect.left, e.clientY - rect.top)
+      setMousePos({ x: cp.x, y: cp.y })
     }
   }
 
   function onCanvasMouseUp(e) {
+    if (canvasRef.current) canvasRef.current.style.cursor = 'grab'
     const dr = draggingRef.current
     const ds = dragStartRef.current
     if (dr && ds) {
@@ -1180,9 +1248,36 @@ export default function DataPipeline() {
         }
       }
     }
+    panningRef.current = null
     draggingRef.current = null
     dragStartRef.current = null
   }
+
+  // Non-passive wheel handler for zoom (attached via useEffect so we can call preventDefault)
+  wheelHandlerRef.current = (e) => {
+    e.preventDefault()
+    if (!canvasRef.current) return
+    const rect = canvasRef.current.getBoundingClientRect()
+    const mx = e.clientX - rect.left
+    const my = e.clientY - rect.top
+    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1
+    const { x: tx, y: ty, scale } = viewTransformRef.current
+    const newScale = Math.min(4, Math.max(0.1, scale * factor))
+    applyTransform({
+      x: mx - (mx - tx) * (newScale / scale),
+      y: my - (my - ty) * (newScale / scale),
+      scale: newScale,
+    })
+  }
+
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    el.style.cursor = 'grab'
+    const handler = (e) => wheelHandlerRef.current && wheelHandlerRef.current(e)
+    el.addEventListener('wheel', handler, { passive: false })
+    return () => el.removeEventListener('wheel', handler, { passive: false })
+  }, [])
 
   function onOutPortMouseDown(e) { e.stopPropagation() }
 
@@ -1207,7 +1302,8 @@ export default function DataPipeline() {
     e.preventDefault()
     if (!canvasRef.current) return
     const rect = canvasRef.current.getBoundingClientRect()
-    setCtxMenu({ show: true, x: e.clientX, y: e.clientY, type: 'canvas', nodeId: null, cx: e.clientX - rect.left, cy: e.clientY - rect.top })
+    const cp = toCanvas(e.clientX - rect.left, e.clientY - rect.top)
+    setCtxMenu({ show: true, x: e.clientX, y: e.clientY, type: 'canvas', nodeId: null, cx: cp.x, cy: cp.y })
   }
 
   function closeCtx() { setCtxMenu(c => ({ ...c, show: false })) }
@@ -1262,7 +1358,8 @@ export default function DataPipeline() {
     try {
       const tool = JSON.parse(raw)
       const rect = canvasRef.current.getBoundingClientRect()
-      addToolNode(tool, e.clientX - rect.left, e.clientY - rect.top)
+      const cp = toCanvas(e.clientX - rect.left, e.clientY - rect.top)
+      addToolNode(tool, cp.x, cp.y)
     } catch { /* ignore */ }
   }
 
@@ -1521,67 +1618,84 @@ export default function DataPipeline() {
         <div
           className={`canvas-area${connectingFrom !== null ? ' connecting-mode' : ''}`}
           ref={canvasRef}
+          style={{
+            backgroundSize: `${24 * viewTransform.scale}px ${24 * viewTransform.scale}px`,
+            backgroundPosition: `${viewTransform.x}px ${viewTransform.y}px`,
+          }}
+          onMouseDown={onCanvasMouseDown}
           onMouseMove={onCanvasMouseMove}
           onMouseUp={onCanvasMouseUp}
           onClick={onCanvasClick}
           onContextMenu={openCanvasCtx}
           onDragOver={onCanvasDragOver}
           onDrop={onCanvasDrop}
-          onKeyDown={e => { if (e.key === 'Escape') { setConnectingFromSync(null); closeCtx() } }}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { setConnectingFromSync(null); closeCtx() }
+            if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+              e.preventDefault()
+              applyTransform({ x: 0, y: 0, scale: 1 })
+            }
+          }}
           tabIndex={-1}
         >
-          <svg className="connection-layer" style={{ overflow: 'visible' }}>
-            {connections.map(conn => {
-              const from = nodeMap[conn.fromId]
-              const to   = nodeMap[conn.toId]
-              if (!from || !to) return null
-              const fromPt = getOutPort(from)
-              const toPt   = getInPort(to)
-              const midX   = (fromPt.x + toPt.x) / 2
-              const midY   = (fromPt.y + toPt.y) / 2
-              const d      = makeBezier(fromPt, toPt)
-              const isSel  = selectedConnId === conn.id
-              return (
-                <g key={conn.id}>
-                  <path d={d} fill="none" stroke="transparent" strokeWidth={18}
-                    style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
-                    onClick={e => { e.stopPropagation(); setSelectedConnId(conn.id) }} />
-                  <path d={d} fill="none"
-                    stroke={isSel ? 'var(--accent-cyan)' : 'rgba(140,150,168,0.5)'}
-                    strokeWidth={isSel ? 2.5 : 1.5}
-                    strokeDasharray={isSel ? 'none' : '7,5'}
-                    style={{ pointerEvents: 'none', transition: 'stroke 0.15s' }} />
-                  {isSel && (
-                    <g transform={`translate(${midX},${midY})`}
-                      style={{ pointerEvents: 'all', cursor: 'pointer' }}
-                      onClick={e => { e.stopPropagation(); deleteConnection(conn.id) }}>
-                      <circle r="11" fill="var(--error-color)" />
-                      <text x="0" y="5" textAnchor="middle" fill="white" fontSize="15" fontWeight="bold"
-                        style={{ fontFamily: 'system-ui', userSelect: 'none' }}>×</text>
-                    </g>
-                  )}
-                </g>
-              )
-            })}
-            {previewFrom && (
-              <path
-                d={makeBezier(previewFrom, mousePos)}
-                fill="none" stroke="var(--accent-cyan)" strokeWidth="2"
-                strokeDasharray="8,4" opacity="0.7"
-                style={{ pointerEvents: 'none' }} />
-            )}
-          </svg>
+          {/* Transform layer — all canvas content sits here so it zooms/pans together */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            transform: `translate(${viewTransform.x}px,${viewTransform.y}px) scale(${viewTransform.scale})`,
+            transformOrigin: '0 0',
+          }}>
+            <svg className="connection-layer" style={{ overflow: 'visible' }}>
+              {connections.map(conn => {
+                const from = nodeMap[conn.fromId]
+                const to   = nodeMap[conn.toId]
+                if (!from || !to) return null
+                const fromPt = getOutPort(from)
+                const toPt   = getInPort(to)
+                const midX   = (fromPt.x + toPt.x) / 2
+                const midY   = (fromPt.y + toPt.y) / 2
+                const d      = makeBezier(fromPt, toPt)
+                const isSel  = selectedConnId === conn.id
+                return (
+                  <g key={conn.id}>
+                    <path d={d} fill="none" stroke="transparent" strokeWidth={18}
+                      style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                      onClick={e => { e.stopPropagation(); setSelectedConnId(conn.id) }} />
+                    <path d={d} fill="none"
+                      stroke={isSel ? 'var(--accent-cyan)' : 'rgba(140,150,168,0.5)'}
+                      strokeWidth={isSel ? 2.5 : 1.5}
+                      strokeDasharray={isSel ? 'none' : '7,5'}
+                      style={{ pointerEvents: 'none', transition: 'stroke 0.15s' }} />
+                    {isSel && (
+                      <g transform={`translate(${midX},${midY})`}
+                        style={{ pointerEvents: 'all', cursor: 'pointer' }}
+                        onClick={e => { e.stopPropagation(); deleteConnection(conn.id) }}>
+                        <circle r="11" fill="var(--error-color)" />
+                        <text x="0" y="5" textAnchor="middle" fill="white" fontSize="15" fontWeight="bold"
+                          style={{ fontFamily: 'system-ui', userSelect: 'none' }}>×</text>
+                      </g>
+                    )}
+                  </g>
+                )
+              })}
+              {previewFrom && (
+                <path
+                  d={makeBezier(previewFrom, mousePos)}
+                  fill="none" stroke="var(--accent-cyan)" strokeWidth="2"
+                  strokeDasharray="8,4" opacity="0.7"
+                  style={{ pointerEvents: 'none' }} />
+              )}
+            </svg>
 
-          {nodes.map(node => {
-            const color  = TYPE_COLORS[node.type] || TYPE_COLORS.transform
-            const isSource = connectingFrom === node.id
-            const isGate   = node.type === 'and-gate' || node.type === 'or-gate'
-            return (
-              <div key={node.id}
-                className={`canvas-node${isGate ? ' canvas-node--gate' : ''}`}
-                style={{ left: node.x, top: node.y, borderLeftColor: color, userSelect: 'none' }}
-                onMouseDown={e => onNodeMouseDown(e, node.id)}
-                onContextMenu={e => openNodeCtx(e, node.id)}>
+            {nodes.map(node => {
+              const color  = TYPE_COLORS[node.type] || TYPE_COLORS.transform
+              const isSource = connectingFrom === node.id
+              const isGate   = node.type === 'and-gate' || node.type === 'or-gate'
+              return (
+                <div key={node.id}
+                  className={`canvas-node${isGate ? ' canvas-node--gate' : ''}`}
+                  style={{ left: node.x, top: node.y, borderLeftColor: color, userSelect: 'none' }}
+                  onMouseDown={e => onNodeMouseDown(e, node.id)}
+                  onContextMenu={e => openNodeCtx(e, node.id)}>
 
                 {isGate ? (
                   <div className="gate-node-body">
@@ -1615,8 +1729,16 @@ export default function DataPipeline() {
                 />
               </div>
             )
-          })}
-        </div>
+            })}
+          </div>{/* /transform layer */}
+
+          {/* Zoom controls */}
+          <div className="canvas-zoom-controls">
+            <button className="czc-btn" title="Rauszoomen" onClick={e => { e.stopPropagation(); const { x: tx, y: ty, scale } = viewTransformRef.current; const mx = canvasRef.current ? canvasRef.current.offsetWidth / 2 : 0; const my = canvasRef.current ? canvasRef.current.offsetHeight / 2 : 0; const ns = Math.max(0.1, scale / 1.25); applyTransform({ x: mx - (mx - tx) * (ns / scale), y: my - (my - ty) * (ns / scale), scale: ns }) }}>−</button>
+            <span className="czc-pct" title="Strg+0 zum Zurücksetzen" onClick={e => { e.stopPropagation(); applyTransform({ x: 0, y: 0, scale: 1 }) }}>{Math.round(viewTransform.scale * 100)}%</span>
+            <button className="czc-btn" title="Reinzoomen" onClick={e => { e.stopPropagation(); const { x: tx, y: ty, scale } = viewTransformRef.current; const mx = canvasRef.current ? canvasRef.current.offsetWidth / 2 : 0; const my = canvasRef.current ? canvasRef.current.offsetHeight / 2 : 0; const ns = Math.min(4, scale * 1.25); applyTransform({ x: mx - (mx - tx) * (ns / scale), y: my - (my - ty) * (ns / scale), scale: ns }) }}>+</button>
+          </div>
+        </div>{/* /canvas-area */}
       </div>
 
       {/* Modals */}

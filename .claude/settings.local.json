@@ -14,7 +14,8 @@
       "WebFetch(domain:icons8.com)",
       "WebFetch(domain:blog.fabric.microsoft.com)",
       "WebFetch(domain:community.fabric.microsoft.com)",
-      "WebFetch(domain:en.wikipedia.org)"
+      "WebFetch(domain:en.wikipedia.org)",
+      "Bash(Test-Path \"c:\\\\AuroraData\\\\Frontend\\\\tasks.md\")"
     ]
   }
 }
