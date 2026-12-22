@@ -12,6 +12,8 @@ import {
 import { download } from './sql/export'
 
 const TYPES = { folder: 'Ordner', sql: 'SQL-Abfrage' }
+// Auf Touchgeräten gibt es keinen Doppelklick, dort öffnet ein Tipp auf den Namen.
+const touch = window.matchMedia('(pointer: coarse)').matches
 const COLUMNS = [['name', 'Name'], ['type', 'Typ'], ['creator', 'Erstellt von'], ['modified', 'Geändert'], ['size', 'Größe']]
 
 function stored(key, fallback) {
@@ -316,7 +318,7 @@ export default function FileBrowser() {
               {...(item.type === 'folder' ? dropTarget(item.id, { space: item.space, parent: item.id }) : {})}>
               <div className="item-icon-title-wrapper">
                 <FileIcon type={item.type} />
-                {editing?.id === item.id ? <NameField value={item.name} onDone={finishName} /> : <div className="item-name">{item.name}</div>}
+                {editing?.id === item.id ? <NameField value={item.name} onDone={finishName} /> : <div className="item-name" onClick={() => touch && open(item)}>{item.name}</div>}
               </div>
               <div className="item-meta-row">{TYPES[item.type]}</div>
               <div className="item-meta-row">{item.creator}</div>
