@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!src
+!assets
+!web/app
+!web/admin
+!web/requirements.txt
+**/.DS_Store
+**/__pycache__

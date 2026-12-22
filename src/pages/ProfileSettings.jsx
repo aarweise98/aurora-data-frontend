@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { initials, useSession } from '../context/SessionContext'
 
 const SECTIONS = [
   { id: 'profil',           label: 'Profil',              icon: <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /> },
@@ -24,11 +25,12 @@ function Toggle({ value, onChange }) {
 }
 
 export default function ProfileSettings() {
+  const user = useSession()
   const [section, setSection]   = useState('profil')
-  const [name, setName]         = useState('Aaron Weise')
-  const [email]                 = useState('aaron.weise@elcagroup.com')
-  const [role]                  = useState('Administrator')
-  const [bio, setBio]           = useState('Senior Data Engineer @ ELCA Group')
+  const [name, setName]         = useState(user.name)
+  const email                   = user.email
+  const role                    = user.is_admin ? 'Administrator' : 'Nutzer'
+  const [bio, setBio]           = useState('')
   const [timezone, setTimezone] = useState('Europe/Zurich')
   const [saved, setSaved]       = useState(false)
 
@@ -74,7 +76,7 @@ export default function ProfileSettings() {
               </div>
               <div className="settings-card-body">
                 <div className="profile-avatar-area">
-                  <div className="profile-avatar-large">AW</div>
+                  <div className="profile-avatar-large">{initials(user.name)}</div>
                   <div className="profile-avatar-actions">
                     <button className="btn-secondary">Bild hochladen</button>
                     <button className="btn-secondary" style={{ color: 'var(--text-muted)' }}>Entfernen</button>
