@@ -151,3 +151,7 @@ a.dash-row:hover { background: var(--bg-card-hover); }
     .dash h1 { font-size: 26px; }
     .dash-card { padding: 18px; }
 }
+
+/* ---- Logos der Dienste: im dunklen Design auf heller Fläche, damit auch schwarze Marken sichtbar bleiben ---- */
+.service-logo { display: block; flex-shrink: 0; object-fit: contain; }
+[data-theme="dark"] .service-logo { padding: calc(var(--size) * 0.1); border-radius: calc(var(--size) * 0.22); background: #ffffff; }
