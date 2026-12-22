@@ -158,3 +158,7 @@ a.dash-row:hover { background: var(--bg-card-hover); }
 
 /* Farbiger Text und Eingabefeld liegen übereinander: Nur mit gleicher Schrift sitzt der Cursor richtig. */
 .code-editor-highlight * { font-family: inherit; }
+
+/* ---- Hinweis auf neue Version ---- */
+.update-notice { position: fixed; right: 20px; bottom: 20px; z-index: 1200; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 18px; border-radius: 12px; background: var(--night-2); color: #ffffff; font-size: 14.5px; box-shadow: 0 12px 32px rgba(6, 18, 27, 0.35); }
+.update-notice button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--signal); color: var(--night); font-size: 14px; font-weight: 650; cursor: pointer; }

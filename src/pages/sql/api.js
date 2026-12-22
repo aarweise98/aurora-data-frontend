@@ -13,6 +13,6 @@ async function call(path, method = 'GET', body) {
 
 export const runQuery = (id, sql) => call('query', 'POST', { id, sql })
 export const cancelQuery = id => call(`query/${id}`, 'DELETE')
-export const loadTables = () => call('tables')
+export const loadCatalogs = () => call('catalogs')
 export const loadHistory = () => call('history')
 export const loadInfo = () => call('info')

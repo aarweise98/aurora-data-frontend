@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 const GUEST = { authenticated: false, name: 'Gast', email: '', is_admin: false }
 const SessionContext = createContext(GUEST)
@@ -20,16 +20,38 @@ export function login() {
 // Lädt erst die PocketID-Sitzung, dann die Seiten: so sehen sie sofort den echten Nutzer.
 export function SessionProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [outdated, setOutdated] = useState(false)
+  const version = useRef(null)
 
   useEffect(() => {
     fetch('/auth/me')
       .then(r => r.json())
-      .then(u => setUser(u.authenticated ? u : GUEST))
+      .then(u => { version.current = u.version; setUser(u.authenticated ? u : GUEST) })
       .catch(() => setUser(GUEST))
   }, [])
 
+  // Ein offener Tab behält sonst den alten Stand, auch wenn längst eine neue Version läuft.
+  useEffect(() => {
+    const check = () => fetch('/auth/me').then(r => r.json())
+      .then(u => { if (version.current && u.version !== version.current) setOutdated(true) })
+      .catch(() => {})
+    window.addEventListener('focus', check)
+    const timer = setInterval(check, 5 * 60 * 1000)
+    return () => { window.removeEventListener('focus', check); clearInterval(timer) }
+  }, [])
+
   if (!user) return null
-  return <SessionContext.Provider value={user}>{children}</SessionContext.Provider>
+  return (
+    <SessionContext.Provider value={user}>
+      {children}
+      {outdated && (
+        <div className="update-notice" role="status">
+          Es gibt eine neue Version von Aurora.
+          <button onClick={() => window.location.reload()}>Neu laden</button>
+        </div>
+      )}
+    </SessionContext.Provider>
+  )
 }
 
 export const useSession = () => useContext(SessionContext)

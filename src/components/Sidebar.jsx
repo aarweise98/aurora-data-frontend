@@ -1,5 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { initials, login, logout, useSession } from '../context/SessionContext'
 import { useTheme } from '../context/ThemeContext'
 
@@ -154,9 +154,6 @@ function storedExpanded() {
   return saved ? saved === 'open' : window.innerWidth >= 1440
 }
 
-// Editoren brauchen die Breite, dort startet die Leiste immer eingeklappt.
-const EDITORS = ['/notebook', '/pipeline']
-
 export default function Sidebar() {
   const user = useSession()
   const role = !user.authenticated ? 'Nicht angemeldet' : user.is_admin ? 'Administrator' : 'Nutzer'
@@ -165,8 +162,7 @@ export default function Sidebar() {
   ))
   const { toggleTheme, theme } = useTheme()
   const navigate = useNavigate()
-  const isEditor = EDITORS.includes(useLocation().pathname)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(storedExpanded)
   const [showUserMenu, setShowUserMenu] = useState(false)
   const userContainerRef = useRef(null)
 
@@ -180,12 +176,8 @@ export default function Sidebar() {
     return () => document.removeEventListener('click', handleOutsideClick)
   }, [])
 
-  useLayoutEffect(() => { setExpanded(!isEditor && storedExpanded()) }, [isEditor])
-
   function toggleExpanded() {
-    if (!isEditor) {
-      try { localStorage.setItem(KEY, expanded ? 'closed' : 'open') } catch { /* Speicher gesperrt */ }
-    }
+    try { localStorage.setItem(KEY, expanded ? 'closed' : 'open') } catch { /* Speicher gesperrt */ }
     setExpanded(!expanded)
   }
 

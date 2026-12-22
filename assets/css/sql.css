@@ -1,20 +1,28 @@
 /* SQL-Editor, ergänzt all.css */
-.sql-tables { width: 250px; flex-shrink: 0; padding: 20px 12px; }
-.sql-tables h2, .results-panel h2 { font-size: 17px; font-weight: 680; letter-spacing: -0.01em; }
-.sql-tables h2 { padding: 0 8px; }
-.sql-tables ul, .sql-history { list-style: none; }
-.sql-empty { padding: 0 8px; font-size: 14px; color: var(--text-muted); }
-.sql-empty button { margin-top: 12px; }
-.sql-table { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--text-main); font-size: 14px; text-align: left; cursor: pointer; }
-.sql-table:hover, .sql-table[aria-expanded="true"] { background: var(--bg-card-hover); }
-.sql-table svg { width: 16px; height: 16px; flex-shrink: 0; fill: var(--text-muted); }
-.sql-table span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 520; }
-.sql-table small { font-size: 12.5px; color: var(--text-muted); }
-.sql-columns { padding: 8px 8px 12px 33px; }
-.sql-columns dl { margin-top: 10px; font-size: 13px; }
-.sql-columns dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
-.sql-columns dt { overflow-wrap: anywhere; }
-.sql-columns dd { color: var(--text-muted); text-align: right; }
+.db-panel { width: 290px; flex-shrink: 0; padding: 16px 10px; overflow-y: auto; background: var(--bg-panel); border-right: 1px solid var(--border-color); }
+.db-panel.closed { width: 48px; padding: 16px 6px; }
+.db-panel header { display: flex; align-items: center; gap: 2px; padding: 0 0 10px 8px; }
+.db-panel h2, .results-panel h2 { font-size: 17px; font-weight: 680; letter-spacing: -0.01em; }
+.db-panel h2 { flex: 1; }
+.db-icon { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text-muted); cursor: pointer; }
+.db-icon:hover { background: var(--bg-card-hover); color: var(--text-main); }
+.db-icon svg { width: 20px; height: 20px; fill: currentColor; }
+.db-tree, .db-tree ul, .sql-history { list-style: none; }
+.db-tree ul { margin-left: 13px; padding-left: 5px; border-left: 1px solid var(--border-color); }
+.db-node { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 8px 7px 2px; border: 0; border-radius: 8px; background: none; color: var(--text-main); font-size: 14px; text-align: left; cursor: pointer; }
+.db-node:hover { background: var(--bg-card-hover); }
+.db-node svg { width: 16px; height: 16px; flex-shrink: 0; fill: var(--text-muted); }
+.db-node .chevron { transition: transform 0.12s; }
+.db-node[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+.db-node span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 520; }
+.db-node small, .db-none { font-size: 12.5px; color: var(--text-muted); }
+.db-none { padding: 6px 8px 6px 25px; }
+.db-columns { padding: 4px 8px 12px 25px; }
+.db-columns dl { margin-top: 10px; font-size: 13px; }
+.db-columns dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.db-columns dt { overflow-wrap: anywhere; }
+.db-columns dd { color: var(--text-muted); text-align: right; }
+.db-example { margin: 14px 8px 0; }
 
 .sql-engine { display: flex; align-items: baseline; gap: 12px; font-size: 14px; font-weight: 560; }
 .sql-engine > span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #1f9d6c; }
@@ -22,7 +30,9 @@
 .sql-engine small { font-size: 13px; font-weight: 450; color: var(--text-muted); }
 
 .explorer-canvas .ribbon-item:disabled { opacity: 0.4; cursor: default; }
-.sql-code { height: 280px; }
+.sql-code { height: 300px; min-height: 140px; max-height: 75vh; resize: vertical; overflow: hidden; background: #0d1117; }
+/* all.css setzt Schrift und Farbübergänge auf jedes Element, beides stört in einem Code-Editor. */
+.sql-code * { font-family: inherit; transition: none; }
 .sql-editor-container > * { flex-shrink: 0; }
 .sql-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .sql-status { font-size: 14px; color: var(--text-muted); }
@@ -40,10 +50,10 @@
 .sql-history code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px 'Consolas', 'JetBrains Mono', monospace; }
 .sql-history small { display: block; margin-top: 3px; font-size: 13px; color: var(--text-muted); }
 .sql-history small.failed { color: var(--error-color); }
-.sql-tables button:focus-visible, .sql-history button:focus-visible, .ribbon-item:focus-visible { outline: 3px solid var(--signal); outline-offset: -1px; }
+.db-panel button:focus-visible, .sql-history button:focus-visible, .ribbon-item:focus-visible { outline: 3px solid var(--signal); outline-offset: -1px; }
 
 @media (max-width: 860px) {
-    .sql-tables { display: none; }
+    .db-panel { display: none; }
     .sql-editor-container { padding: 16px; }
     .ribbon-bar { overflow-x: auto; }
 }

@@ -7,7 +7,6 @@ const LOGOS = {
   'Amazon S3': 's3',
   'Apache Kafka': 'kafka',
   'AWS Kinesis': 'kinesis',
-  'Azure Databricks': 'databricks',
   'Azure Event Hubs': 'azure',
   'Azure SQL': 'azuresql',
   'Azure Synapse': 'azure',

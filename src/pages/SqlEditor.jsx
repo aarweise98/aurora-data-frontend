@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../assets/css/sql.css'
 import { useSession } from '../context/SessionContext'
-import { cancelQuery, loadHistory, loadInfo, loadTables, runQuery } from './sql/api'
+import { cancelQuery, loadCatalogs, loadHistory, loadInfo, runQuery } from './sql/api'
 import { download, toCsv, toJson } from './sql/export'
-import { highlightSQL, SQL_KW_LIST } from './sql/highlight'
-import { fullName, History, Result, TablePanel } from './sql/panels'
+import Editor from './sql/Editor'
+import { DatabasePanel, History, Result } from './sql/panels'
 
 const DRAFT = 'aurora-sql'
 
@@ -66,60 +66,44 @@ function Section({ label, children }) {
 export default function SqlEditor() {
   const user = useSession()
   const [info, setInfo] = useState(null)
-  const [tables, setTables] = useState(null)
+  const [catalogs, setCatalogs] = useState(null)
   const [state, setState] = useState({})
   const [history, setHistory] = useState(null)
   const [ribbonTab, setRibbonTab] = useState('abfrage')
-  const [sqlCode, setSqlCode] = useState(storedDraft)
-  const [suggestions, setSuggestions] = useState([])
-  const [suggIdx, setSuggIdx] = useState(0)
-  const [caretPos, setCaretPos] = useState({ x: 0, y: 0 })
-  const sqlHlRef = useRef(null)
-  const sqlTextRef = useRef(null)
+  const [draft] = useState(storedDraft)
+  const editor = useRef(null)
   const queryId = useRef(null)
 
-  const refreshTables = useCallback(() => loadTables().then(setTables).catch(() => {}), [])
+  const refresh = useCallback(() => loadCatalogs().then(setCatalogs).catch(() => {}), [])
 
   useEffect(() => {
     loadInfo().then(setInfo).catch(e => setInfo({ error: e.message }))
-    refreshTables()
-  }, [refreshTables])
+    refresh()
+  }, [refresh])
 
-  useEffect(() => {
-    try { localStorage.setItem(DRAFT, sqlCode) } catch { /* Speicher gesperrt */ }
-  }, [sqlCode])
+  function remember(sql) {
+    try { localStorage.setItem(DRAFT, sql) } catch { /* Speicher gesperrt */ }
+  }
 
-  useEffect(() => {
-    const close = e => { if (!sqlTextRef.current?.contains(e.target)) setSuggestions([]) }
-    document.addEventListener('click', close)
-    return () => document.removeEventListener('click', close)
-  }, [])
-
-  const names = useMemo(() => new Set((tables || []).flatMap(t => [fullName(t), ...t.columns.map(c => c.name)])), [tables])
-  const completions = useMemo(() => [...names, ...SQL_KW_LIST], [names])
+  const fail = (title, error) => setState({ title, error })
 
   async function run(sql, title = 'Ergebnis') {
     if (state.running) return
     const id = crypto.randomUUID()
     queryId.current = id
-    setSuggestions([])
     setHistory(null)
     setState({ running: true })
     try {
       const result = await runQuery(id, sql)
       setState({ title, result })
-      if (result.columns.length === 0) refreshTables()
+      if (result.columns.length === 0) refresh()
     } catch (e) {
-      setState({ title: 'Fehler', error: e.message })
-      refreshTables() // Bei mehreren Anweisungen können die ersten schon gewirkt haben.
+      fail('Fehler', e.message)
+      refresh() // Bei mehreren Anweisungen können die ersten schon gewirkt haben.
     }
   }
 
-  // Markierter Text hat Vorrang, damit man einzelne Teile ausprobieren kann.
-  function currentSql() {
-    const { selectionStart: a, selectionEnd: b } = sqlTextRef.current
-    return sqlCode.slice(a, b).trim() || sqlCode
-  }
+  const runCurrent = () => run(editor.current.current())
 
   function stop() {
     if (state.running) cancelQuery(queryId.current).catch(() => {})
@@ -128,197 +112,80 @@ export default function SqlEditor() {
   async function format() {
     try {
       const { format: pretty } = await import('sql-formatter')
-      setSqlCode(pretty(sqlCode, { language: 'duckdb', keywordCase: 'upper', tabWidth: 4 }))
+      editor.current.set(pretty(editor.current.get(), { language: 'duckdb', keywordCase: 'upper', tabWidth: 4 }))
     } catch {
-      setState({ title: 'Fehler', error: 'Die Abfrage lässt sich nicht formatieren. Prüfe zuerst die Syntax.' })
+      fail('Fehler', 'Die Abfrage lässt sich nicht formatieren. Prüfe zuerst die Syntax.')
     }
-  }
-
-  function toggleComment() {
-    const { selectionStart: a, selectionEnd: b } = sqlTextRef.current
-    const from = a === 0 ? 0 : sqlCode.lastIndexOf('\n', a - 1) + 1
-    const end = sqlCode.indexOf('\n', b)
-    const to = end < 0 ? sqlCode.length : end
-    const lines = sqlCode.slice(from, to).split('\n')
-    const off = lines.every(l => l.startsWith('--'))
-    setSqlCode(sqlCode.slice(0, from) + lines.map(l => (off ? l.replace(/^-- ?/, '') : '-- ' + l)).join('\n') + sqlCode.slice(to))
   }
 
   function newQuery(sql = '') {
-    setSqlCode(sql)
+    editor.current.set(sql)
     setHistory(null)
     setState({})
-    sqlTextRef.current.focus()
-  }
-
-  function syncScroll(e) {
-    if (sqlHlRef.current) {
-      sqlHlRef.current.scrollTop = e.target.scrollTop
-      sqlHlRef.current.scrollLeft = e.target.scrollLeft
-    }
-  }
-
-  function getWordAtCursor(text, pos) {
-    const before = text.slice(0, pos)
-    const m = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/)
-    return m ? m[1] : ''
-  }
-
-  function computeCaretPos(textarea) {
-    const text = textarea.value.slice(0, textarea.selectionStart)
-    const lines = text.split('\n')
-    const lineIdx = lines.length - 1
-    const rect = textarea.getBoundingClientRect()
-    const lineH = 13 * 1.6
-    const scrollOffset = textarea.scrollTop
-    return {
-      x: rect.left + 20,
-      y: rect.top + 16 + (lineIdx + 1) * lineH - scrollOffset,
-    }
-  }
-
-  function handleSqlInput(e) {
-    const val = e.target.value
-    setSqlCode(val)
-    const word = getWordAtCursor(val, e.target.selectionStart)
-    if (word.length >= 2) {
-      const wUp = word.toUpperCase()
-      const matches = completions.filter(c => c.toUpperCase().startsWith(wUp) && c.toUpperCase() !== wUp)
-      setSuggestions(matches.slice(0, 8))
-      setSuggIdx(0)
-      if (matches.length > 0) setCaretPos(computeCaretPos(e.target))
-    } else {
-      setSuggestions([])
-    }
-  }
-
-  function applySuggestion(textarea, word, completion) {
-    const pos = textarea.selectionStart
-    const before = textarea.value.slice(0, pos)
-    const after = textarea.value.slice(pos)
-    const start = before.length - word.length
-    const newVal = before.slice(0, start) + completion + after
-    setSqlCode(newVal)
-    setSuggestions([])
-    setTimeout(() => {
-      textarea.focus()
-      const newPos = start + completion.length
-      textarea.setSelectionRange(newPos, newPos)
-    }, 0)
-  }
-
-  function handleSqlKeyDown(e) {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      run(currentSql())
-      return
-    }
-    if (suggestions.length === 0) return
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setSuggIdx(i => (i + 1) % suggestions.length)
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setSuggIdx(i => (i - 1 + suggestions.length) % suggestions.length)
-    } else if (e.key === 'Tab' || e.key === 'Enter') {
-      e.preventDefault()
-      const word = getWordAtCursor(e.target.value, e.target.selectionStart)
-      applySuggestion(e.target, word, suggestions[suggIdx])
-    } else if (e.key === 'Escape') {
-      setSuggestions([])
-    }
   }
 
   const hasTable = state.result?.columns.length > 0
 
   return (
     <>
-    <TablePanel tables={tables} isAdmin={user.is_admin} onExample={() => newQuery(EXAMPLE_TABLE)}
-      onPreview={name => run(`SELECT * FROM ${name} LIMIT 100`, `Vorschau von ${name}`)} />
-    <main className="explorer-canvas">
-      <header className="workspace-header sql-workspace">
-        <h1 className="editor-title">SQL-Editor</h1>
-        <div className="sql-engine">
-          {info && (info.error
-            ? <span className="off">{info.error}</span>
-            : <span>{info.engine} {info.version.replace(/^v/, '')}</span>)}
-          <small>{user.is_admin ? 'Lesen und Schreiben' : 'Nur Lesen'}</small>
-        </div>
-      </header>
+      <DatabasePanel catalogs={catalogs} isAdmin={user.is_admin} onRefresh={refresh} onExample={() => newQuery(EXAMPLE_TABLE)}
+        onPreview={name => run(`SELECT * FROM ${name} LIMIT 100`, `Vorschau von ${name}`)} />
+      <main className="explorer-canvas">
+        <header className="workspace-header sql-workspace">
+          <h1 className="editor-title">SQL-Editor</h1>
+          <div className="sql-engine">
+            {info && (info.error
+              ? <span className="off">{info.error}</span>
+              : <span>{info.engine} {info.version.replace(/^v/, '')}</span>)}
+            <small>{user.is_admin ? 'Lesen und Schreiben' : 'Nur Lesen'}</small>
+          </div>
+        </header>
 
-      {suggestions.length > 0 && (
-        <div
-          className="suggestion-box"
-          style={{ position: 'fixed', left: caretPos.x, top: caretPos.y, display: 'block' }}
-          onMouseDown={e => e.preventDefault()}
-        >
-          {suggestions.map((s, i) => (
-            <div
-              key={s}
-              className={`suggest-item${i === suggIdx ? ' selected' : ''}`}
-              onClick={() => {
-                const word = getWordAtCursor(sqlTextRef.current.value, sqlTextRef.current.selectionStart)
-                applySuggestion(sqlTextRef.current, word, s)
-              }}
-            >
-              <span>{s}</span>
-              <span className="suggest-type">{names.has(s) ? 'Datenbank' : 'Keyword'}</span>
-            </div>
+        <div className="ribbon-tab-bar">
+          {[['abfrage', 'Abfrage'], ['ergebnis', 'Ergebnis']].map(([id, label]) => (
+            <button key={id} className={`ribbon-tab${ribbonTab === id ? ' active' : ''}`} onClick={() => setRibbonTab(id)}>{label}</button>
           ))}
         </div>
-      )}
 
-      <div className="ribbon-tab-bar">
-        {[['abfrage', 'Abfrage'], ['ergebnis', 'Ergebnis']].map(([id, label]) => (
-          <button key={id} className={`ribbon-tab${ribbonTab === id ? ' active' : ''}`} onClick={() => setRibbonTab(id)}>{label}</button>
-        ))}
-      </div>
-
-      <div className="ribbon-bar">
-        {ribbonTab === 'abfrage' && (<>
-          <Section label="Ausführen">
-            <Action name="Ausführen" style={{ color: '#1f9d6c' }} disabled={state.running} onClick={() => run(currentSql())} />
-            <Action name="Stopp" disabled={!state.running} onClick={stop} />
-          </Section>
-          <div className="ribbon-sep" />
-          <Section label="Bearbeiten">
-            <Action name="Formatieren" onClick={format} />
-            <Action name="Erklären" disabled={state.running} onClick={() => run('EXPLAIN ' + currentSql(), 'Ausführungsplan')} />
-            <Action name="Kommentieren" onClick={toggleComment} />
-          </Section>
-          <div className="ribbon-sep" />
-          <Section label="Abfragen">
-            <Action name="Verlauf" onClick={() => loadHistory().then(setHistory).catch(e => setState({ title: 'Fehler', error: e.message }))} />
-            <Action name="Neue Abfrage" onClick={() => newQuery()} />
-            <Action name="Herunterladen" onClick={() => download('abfrage.sql', 'text/plain', sqlCode)} />
-          </Section>
-        </>)}
-        {ribbonTab === 'ergebnis' && (
-          <Section label="Exportieren">
-            <Action name="CSV" disabled={!hasTable} onClick={() => download('ergebnis.csv', 'text/csv', toCsv(state.result))} />
-            <Action name="JSON" disabled={!hasTable} onClick={() => download('ergebnis.json', 'application/json', toJson(state.result))} />
-          </Section>
-        )}
-      </div>
-
-      <section className="sql-editor-container">
-        <div className={`editor-card${state.running ? ' cell-running' : ''}`}>
-          <div className="code-editor-wrap sql-code">
-            <pre ref={sqlHlRef} className="code-editor-highlight" aria-hidden="true"
-              dangerouslySetInnerHTML={{ __html: highlightSQL(sqlCode) + '\n' }} />
-            <textarea ref={sqlTextRef} className="code-editor-textarea" aria-label="SQL-Abfrage" value={sqlCode}
-              onChange={handleSqlInput} onKeyDown={handleSqlKeyDown} onScroll={syncScroll}
-              spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" />
-          </div>
-          <button className="run-fab" title="Ausführen (Strg/Cmd + Enter)" disabled={state.running} onClick={() => run(currentSql())}>
-            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-          </button>
+        <div className="ribbon-bar">
+          {ribbonTab === 'abfrage' && (<>
+            <Section label="Ausführen">
+              <Action name="Ausführen" style={{ color: '#1f9d6c' }} disabled={state.running} onClick={runCurrent} />
+              <Action name="Stopp" disabled={!state.running} onClick={stop} />
+            </Section>
+            <div className="ribbon-sep" />
+            <Section label="Bearbeiten">
+              <Action name="Formatieren" onClick={format} />
+              <Action name="Erklären" disabled={state.running} onClick={() => run('EXPLAIN ' + editor.current.current(), 'Ausführungsplan')} />
+              <Action name="Kommentieren" onClick={() => editor.current.toggleComment()} />
+            </Section>
+            <div className="ribbon-sep" />
+            <Section label="Abfragen">
+              <Action name="Verlauf" onClick={() => loadHistory().then(setHistory).catch(e => fail('Fehler', e.message))} />
+              <Action name="Neue Abfrage" onClick={() => newQuery()} />
+              <Action name="Herunterladen" onClick={() => download('abfrage.sql', 'text/plain', editor.current.get())} />
+            </Section>
+          </>)}
+          {ribbonTab === 'ergebnis' && (
+            <Section label="Exportieren">
+              <Action name="CSV" disabled={!hasTable} onClick={() => download('ergebnis.csv', 'text/csv', toCsv(state.result))} />
+              <Action name="JSON" disabled={!hasTable} onClick={() => download('ergebnis.json', 'application/json', toJson(state.result))} />
+            </Section>
+          )}
         </div>
-        {history
-          ? <History entries={history} onPick={newQuery} onClose={() => setHistory(null)} />
-          : <Result state={state} />}
-      </section>
-    </main>
+
+        <section className="sql-editor-container">
+          <div className={`editor-card${state.running ? ' cell-running' : ''}`}>
+            <Editor ref={editor} initial={draft} catalogs={catalogs} onChange={remember} onRun={runCurrent} />
+            <button className="run-fab" title="Ausführen (Strg/Cmd + Enter)" disabled={state.running} onClick={runCurrent}>
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            </button>
+          </div>
+          {history
+            ? <History entries={history} onPick={newQuery} onClose={() => setHistory(null)} />
+            : <Result state={state} />}
+        </section>
+      </main>
     </>
   )
 }

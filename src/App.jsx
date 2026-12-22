@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { lazy, Suspense, useLayoutEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { SessionProvider } from './context/SessionContext'
 import { ThemeProvider } from './context/ThemeContext'
@@ -7,12 +7,14 @@ import Dashboard from './pages/Dashboard'
 import Notebook from './pages/Notebook'
 import FileBrowser from './pages/FileBrowser'
 import AuroraCatalog from './pages/AuroraCatalog'
-import SqlEditor from './pages/SqlEditor'
 import DataPipeline from './pages/DataPipeline'
 import ComputeDashboard from './pages/ComputeDashboard'
 import ClusterConfig from './pages/ClusterConfig'
 import ProfileSettings from './pages/ProfileSettings'
 import Admin from './pages/admin/Admin'
+
+// Der Code-Editor ist groß und wird erst beim Öffnen geladen.
+const SqlEditor = lazy(() => import('./pages/SqlEditor'))
 
 // Notebook und Pipeline behalten ihr ursprüngliches Aussehen (siehe assets/css/frame.css).
 const CLASSIC = ['/notebook', '/pipeline']
@@ -38,7 +40,7 @@ export default function App() {
             <Route path="/notebook" element={<Notebook />} />
             <Route path="/files" element={<FileBrowser />} />
             <Route path="/catalog" element={<AuroraCatalog />} />
-            <Route path="/sql" element={<SqlEditor />} />
+            <Route path="/sql" element={<Suspense fallback={null}><SqlEditor /></Suspense>} />
             <Route path="/pipeline" element={<DataPipeline />} />
             <Route path="/compute" element={<ComputeDashboard />} />
             <Route path="/cluster-config" element={<ClusterConfig />} />

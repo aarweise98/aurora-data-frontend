@@ -324,9 +324,9 @@ def auth_logout(request: Request):
 def auth_me(request: Request):
     user = current_user(request)
     if not user:
-        return {"authenticated": False}
+        return {"authenticated": False, "version": config.VERSION}
     return {"authenticated": True, "name": user["name"], "email": user["email"],
-            "is_admin": bool(user["is_admin"])}
+            "is_admin": bool(user["is_admin"]), "version": config.VERSION}
 
 
 # ---------- Admin-Panel ----------

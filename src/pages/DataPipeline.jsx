@@ -45,7 +45,6 @@ const SOURCE_CATALOG = [
     category: 'Data Platforms',
     items: [
       { label: 'Microsoft Fabric', toolType: 'source', sublabel: 'OneLake',      portLabel: 'Fabric API',   iconColor: '#0091C7' },
-      { label: 'Azure Databricks', toolType: 'source', sublabel: 'Lakehouse',    portLabel: 'JDBC/REST',    iconColor: '#FF3621' },
       { label: 'Databricks',       toolType: 'source', sublabel: 'Lakehouse',    portLabel: 'JDBC/REST',    iconColor: '#FF3621' },
       { label: 'Azure Synapse',    toolType: 'source', sublabel: 'Analytics',    portLabel: 'Synapse Link', iconColor: '#0091C7' },
       { label: 'SAP BW',           toolType: 'source', sublabel: 'SAP Analytics',portLabel: 'RFC/BAPI',     iconColor: '#0070F2' },
@@ -145,7 +144,7 @@ const TOOLBOX = [
     items: [
       { toolType: 'source', label: 'PostgreSQL',       sublabel: 'JDBC Source',   portLabel: 'JDBC Driver' },
       { toolType: 'source', label: 'Microsoft Fabric', sublabel: 'OneLake',       portLabel: 'Fabric API'  },
-      { toolType: 'source', label: 'Azure Databricks', sublabel: 'Lakehouse',     portLabel: 'JDBC/REST'   },
+      { toolType: 'source', label: 'Databricks',       sublabel: 'Lakehouse',     portLabel: 'JDBC/REST'   },
       { toolType: 'source', label: 'Kafka',            sublabel: 'Event Stream',  portLabel: 'Kafka Connect' },
       { toolType: 'source', label: 'REST API',         sublabel: 'HTTP Endpoint', portLabel: 'REST'        },
     ],
@@ -238,6 +237,13 @@ function NbFileIcon({ lang }) {
   )
 }
 
+// Databricks läuft bei drei Cloud-Anbietern, je nach Anbieter sieht der Host anders aus.
+const DATABRICKS_CLOUDS = {
+  Azure:          'adb-1234567890123456.7.azuredatabricks.net',
+  AWS:            'dbc-a1b2c3d4-e5f6.cloud.databricks.com',
+  'Google Cloud': '1234567890123456.7.gcp.databricks.com',
+}
+
 // ── Node config modal ─────────────────────────────────────────────────────────
 function NodeConfigModal({ node, onClose, onSave }) {
   const [form, setForm] = useState({ ...node })
@@ -251,7 +257,7 @@ function NodeConfigModal({ node, onClose, onSave }) {
         <div className="node-config-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 4, height: 34, borderRadius: 2, background: color, flexShrink: 0 }} />
-            <ServiceIcon name={form.label} size={32} fallbackColor={color} />
+            <ServiceIcon name={form.service || form.label} size={32} fallbackColor={color} />
             <div>
               <div style={{ fontSize: 15, fontWeight: 700 }}>{form.label}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -278,9 +284,20 @@ function NodeConfigModal({ node, onClose, onSave }) {
 
           {form.type === 'source' && (
             <>
+              {form.service === 'Databricks' && (
+                <div className="config-field-group">
+                  <div className="config-label">Cloud-Anbieter</div>
+                  <div className="config-chip-row">
+                    {Object.keys(DATABRICKS_CLOUDS).map(c => (
+                      <button key={c} className={`config-chip${form.cloud === c ? ' active' : ''}`}
+                        aria-pressed={form.cloud === c} onClick={() => update('cloud', c)}>{c}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="config-field-group">
                 <div className="config-label">Host</div>
-                <input className="config-input" placeholder="db.intern.example.com"
+                <input className="config-input" placeholder={DATABRICKS_CLOUDS[form.cloud] || 'db.intern.example.com'}
                   defaultValue={node.host || ''} onChange={e => update('host', e.target.value)} />
               </div>
               <div className="config-2col">
@@ -656,7 +673,7 @@ function CodeEditorModal({ node, onClose, onSave }) {
         <div className="node-config-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 4, height: 34, borderRadius: 2, background: color, flexShrink: 0 }} />
-            <ServiceIcon name={node.label} size={32} fallbackColor={color} />
+            <ServiceIcon name={node.service || node.label} size={32} fallbackColor={color} />
             <div>
               <div style={{ fontSize: 15, fontWeight: 700 }}>{node.label} — Code</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -923,6 +940,7 @@ export default function DataPipeline() {
     setNodes(prev => [...prev, {
       id: nodeCounterRef.current,
       label: tool.label,
+      service: tool.label, // bleibt beim Umbenennen gleich
       sublabel: tool.sublabel,
       x, y,
       type: tool.toolType,
@@ -1285,16 +1303,16 @@ export default function DataPipeline() {
 
                 {isGate ? (
                   <div className="gate-node-body">
-                    <ServiceIcon name={node.label} size={22} />
+                    <ServiceIcon name={node.service || node.label} size={22} />
                     <span className="gate-node-label" style={{ color }}>{node.label}</span>
                   </div>
                 ) : (
                   <>
                     <div className="node-header">
-                      <ServiceIcon name={node.label} size={18} fallbackColor={color} />
+                      <ServiceIcon name={node.service || node.label} size={18} fallbackColor={color} />
                       <span style={{ color: 'var(--text-main)' }}>{node.label}</span>
                     </div>
-                    <div className="node-desc">{node.sublabel}</div>
+                    <div className="node-desc">{node.cloud ? `${node.sublabel} (${node.cloud})` : node.sublabel}</div>
                     {node.notebook && (
                       <div className="node-notebook-badge" style={{ color }}>
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
