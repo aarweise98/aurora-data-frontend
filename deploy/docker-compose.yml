@@ -1,0 +1,35 @@
+# AuroraData hinter dem Traefik-Projekt aus Hostingers Docker Manager (gleiches Muster wie JobRadar).
+# Traefik läuft im Host-Netz und erreicht Container direkt: kein gemeinsames Netz, kein offener Port.
+# Variablen im Docker Manager setzen. Pflicht: DOMAIN.
+services:
+  web:
+    image: ${IMAGE:-ghcr.io/aarweise98/aurora-data-frontend:latest}
+    restart: unless-stopped
+    environment:
+      BASE_URL: https://${DOMAIN}
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://login.weise.uk}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-aurora-data}
+      # Leer lassen, wenn der Client in PocketID ein Public Client mit PKCE ist.
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      ADMIN_GROUP: ${ADMIN_GROUP:-aurora_admins}
+      TZ: ${TZ:-Europe/Zurich}
+    volumes:
+      - aurora-data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.aurora.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.aurora.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.aurora.tls=true
+      - traefik.http.routers.aurora.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.aurora.loadbalancer.server.port=8000
+      - traefik.http.middlewares.aurora-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.aurora-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.aurora-headers.headers.frameDeny=true
+      - traefik.http.middlewares.aurora-headers.headers.referrerPolicy=same-origin
+      - traefik.http.routers.aurora.middlewares=aurora-headers
+
+  # Später: Java-Backend als eigener Service "api", Router-Regel
+  # Host(`${DOMAIN}`) && PathPrefix(`/api`). Der Web-Container belegt /api nicht.
+
+volumes:
+  aurora-data:

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { initials, login, logout, useSession } from '../context/SessionContext'
 import { useTheme } from '../context/ThemeContext'
 
 const LogoSvg = () => (
@@ -134,7 +135,7 @@ const USER_MENU = [
     items: [
       {
         label: 'Abmelden',
-        route: null,
+        session: true,
         icon: <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />,
         danger: true,
       },
@@ -142,7 +143,21 @@ const USER_MENU = [
   },
 ]
 
+const ADMIN_GROUP = {
+  group: 'admin',
+  items: [
+    {
+      label: 'Administration',
+      action: () => { window.location.href = '/admin' },
+      icon: <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3z" />,
+    },
+  ],
+}
+
 export default function Sidebar() {
+  const user = useSession()
+  const role = !user.authenticated ? 'Nicht angemeldet' : user.is_admin ? 'Administrator' : 'Nutzer'
+  const menu = user.is_admin ? [ADMIN_GROUP, ...USER_MENU] : USER_MENU
   const { toggleTheme, theme } = useTheme()
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
@@ -212,13 +227,13 @@ export default function Sidebar() {
         <div
           className="sidebar-footer"
           onClick={e => { e.stopPropagation(); setShowUserMenu(v => !v) }}
-          title={expanded ? undefined : 'Aaron Weise'}
+          title={expanded ? undefined : user.name}
         >
-          <div className="sidebar-avatar">AW</div>
+          <div className="sidebar-avatar">{initials(user.name)}</div>
           {expanded && (
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="sidebar-username">Aaron Weise</div>
-              <div className="sidebar-usermeta">Administrator</div>
+              <div className="sidebar-username">{user.name}</div>
+              <div className="sidebar-usermeta">{role}</div>
             </div>
           )}
         </div>
@@ -226,14 +241,14 @@ export default function Sidebar() {
         <div className={`fluent-dropdown user-dropdown${showUserMenu ? ' show' : ''}`}>
           {/* Header */}
           <div style={{ padding: '10px 14px 8px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="sidebar-avatar">AW</div>
+            <div className="sidebar-avatar">{initials(user.name)}</div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>Aaron Weise</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>aaron.weise@elcagroup.com</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>{user.name}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{user.email || role}</div>
             </div>
           </div>
 
-          {USER_MENU.map((group, gi) => (
+          {menu.map(group => (
             <div key={group.group}>
               <div className="dropdown-divider" />
               {group.label && (
@@ -249,12 +264,14 @@ export default function Sidebar() {
                   onClick={() => {
                     setShowUserMenu(false)
                     if (item.route) navigate(item.route)
+                    else if (item.action) item.action()
+                    else if (item.session) user.authenticated ? logout() : login()
                   }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0, opacity: 0.75 }}>
                     {item.icon}
                   </svg>
-                  {item.label}
+                  {item.session && !user.authenticated ? 'Anmelden' : item.label}
                 </div>
               ))}
             </div>

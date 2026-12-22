@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aurora Data Platform - Anmelden</title>
+    <link rel="stylesheet" href="/ui/base.css">
+    <link rel="stylesheet" href="/ui/ui.css">
+</head>
+<body data-theme="light" class="center-page">
+    <script src="/ui/theme.js"></script>
+    <main class="login-card">
+        <div class="logo" title="Aurora Data Platform">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+                <defs>
+                    <linearGradient id="sidebarAuroraGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#00f0ff" />
+                        <stop offset="100%" stop-color="#0078d4" />
+                    </linearGradient>
+                    <linearGradient id="sidebarSparkleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00f0ff" />
+                        <stop offset="100%" stop-color="#7000ff" />
+                    </linearGradient>
+                </defs>
+                <path d="M 40,160 A 70,70 0 1,1 170,120" fill="none" class="logo-wave-base" stroke-width="3" stroke-dasharray="6 4" opacity="0.3" />
+                <path d="M 20,175 C 60,220 140,190 170,140 C 190,100 150,50 100,40 C 70,35 40,60 45,95 C 50,130 90,140 110,125 C 130,110 140,85 120,70" fill="none" class="logo-wave-base" stroke-width="10" stroke-linecap="round" />
+                <path d="M 30,180 C 70,215 145,200 175,150 C 195,100 150,45 95,50 C 55,55 35,95 60,130 C 80,155 120,150 140,115 C 155,90 125,65 100,75" fill="none" class="logo-wave-accent" stroke-width="7" stroke-linecap="round" />
+                <circle cx="170" cy="140" r="5" class="logo-node-primary" />
+                <circle cx="140" cy="115" r="4" class="logo-node-primary" />
+                <path d="M 100,5 L 104,13 L 112,14 L 106,21 L 107,29 L 100,24 L 93,29 L 94,21 L 88,14 L 96,13 Z" class="logo-star" />
+                <circle cx="65" cy="50" r="2.5" class="logo-node-secondary" opacity="0.8" />
+                <circle cx="150" cy="45" r="3" class="logo-node-secondary" opacity="0.6" />
+            </svg>
+        </div>
+        <h1>Aurora Data Platform</h1>
+        <p>Melde dich mit deinem PocketID-Konto an.</p>
+        <p class="notice error" id="error" role="alert" hidden></p>
+        <a class="btn primary" id="signin" href="/auth/login">Mit PocketID anmelden</a>
+    </main>
+    <script src="/ui/login.js"></script>
+</body>
+</html>

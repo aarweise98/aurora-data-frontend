@@ -1,2 +1,32 @@
 # aurora-data
 Aurora Data Platform
+
+React-Frontend plus Web-Container: Er liefert das Frontend aus, übernimmt die Anmeldung über PocketID und enthält das Admin-Panel unter `/admin`. Der Pfad `/api` bleibt frei für das Java-Backend.
+
+| Ordner | Inhalt |
+| --- | --- |
+| `src/`, `assets/` | React-Frontend (Vite) |
+| `web/app/` | Auslieferung, Anmeldung, Admin-API (FastAPI) |
+| `web/admin/` | Login-Seite und Admin-Panel |
+| `web/tests/` | Tests und ein kleiner Ersatz für PocketID |
+| `deploy/` | Compose-Datei für den Docker Manager von Hostinger |
+
+## PocketID
+
+1. Gruppe mit dem Namen `aurora_admins` anlegen und Admins zuordnen.
+2. OIDC-Client anlegen: Callback-URL `https://aurora.weise.uk/auth/callback`, Public Client und PKCE an, unter den erweiterten Optionen die Client-ID `aurora-data`.
+3. Beim Client die Gruppen erlauben, die sich anmelden dürfen.
+
+Admin-Rechte werden bei jeder Anmeldung neu aus der Gruppe gelesen.
+
+## Lokal starten
+
+```bash
+npm ci && npm run build
+pip install -r web/requirements.txt pytest
+python -m pytest web/tests -q
+uvicorn --app-dir web/tests fake_pocketid:app --port 9000 &
+OIDC_ISSUER=http://localhost:9000 OIDC_CLIENT_ID=aurora-data uvicorn --app-dir web app.main:app --port 8000
+```
+
+Ein Push auf `master` testet den Code und baut `ghcr.io/aarweise98/aurora-data-frontend`. Danach im Docker Manager das Projekt `aurora` aktualisieren.
