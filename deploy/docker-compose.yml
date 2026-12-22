@@ -9,7 +9,7 @@ services:
       BASE_URL: https://${DOMAIN}
       OIDC_ISSUER: ${OIDC_ISSUER:-https://login.weise.uk}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-aurora-data}
-      # Leer lassen, wenn der Client in PocketID ein Public Client mit PKCE ist.
+      # Secret des Clients aus PocketID. Nur bei einem Public Client leer lassen.
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       ADMIN_GROUP: ${ADMIN_GROUP:-aurora_admins}
       TZ: ${TZ:-Europe/Zurich}

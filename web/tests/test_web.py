@@ -159,3 +159,19 @@ def test_bundle_needs_login():
     ok = user.get(f"/assets/{name}")
     assert ok.status_code == 200 and "immutable" in ok.headers["cache-control"]
     assert guest.get("/ui/base.css").status_code == 200
+
+
+def test_confidential_client_sends_secret_and_pkce(monkeypatch):
+    sent = {}
+    real = main.oidc.httpx.post
+
+    def spy(url, **kw):
+        sent.update(kw["data"], auth=kw["auth"])
+        kw["data"] = {**kw["data"], "client_id": "aurora"}  # der Ersatz-Provider liest nur das Formular
+        return real(url, **{**kw, "auth": None})
+
+    monkeypatch.setattr(main.config, "OIDC_CLIENT_SECRET", "geheim")
+    monkeypatch.setattr(main.oidc.httpx, "post", spy)
+    client("admin")
+    assert sent["auth"]._auth_header == "Basic YXVyb3JhOmdlaGVpbQ=="
+    assert sent["code_verifier"] and "client_id" not in sent
