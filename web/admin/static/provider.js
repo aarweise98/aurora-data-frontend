@@ -1,7 +1,7 @@
-// Formular für die PocketID-Werte, genutzt von Einrichtung und Admin-Panel.
+// Formular für die PocketID-Werte, genutzt von der Einrichtung.
 function providerForm(values, save) {
     const form = document.createElement('form');
-    form.className = 'provider';
+    form.className = 'provider fields';
     const add = (id, label, props) => {
         const input = Object.assign(document.createElement('input'), { id, type: 'text', required: true, spellcheck: false, autocomplete: 'off' }, props);
         form.append(Object.assign(document.createElement('label'), { htmlFor: id, textContent: label }), input);
@@ -14,9 +14,11 @@ function providerForm(values, save) {
         placeholder: values.secret_set ? 'Gesetzt, leer lassen zum Behalten' : 'Aus PocketID kopieren',
     });
     const group = add('adminGroup', 'Admin-Gruppe', { value: values.admin_group });
-    const callback = add('callback', 'Callback-URL für PocketID', { value: values.callback, readOnly: true, required: false });
-    callback.addEventListener('focus', () => callback.select());
-    const button = Object.assign(document.createElement('button'), { className: 'btn primary', type: 'submit', textContent: 'Prüfen und speichern' });
+    for (const [id, label, value] of [['callback', 'Callback-URL für PocketID', values.callback], ['logoutCallback', 'Logout-Callback-URL für PocketID', values.logout_callback]]) {
+        const input = add(id, label, { value, readOnly: true, required: false });
+        input.addEventListener('focus', () => input.select());
+    }
+    const button = Object.assign(document.createElement('button'), { className: 'go', type: 'submit', textContent: 'Prüfen und speichern' });
     form.append(button);
     form.addEventListener('submit', async event => {
         event.preventDefault();

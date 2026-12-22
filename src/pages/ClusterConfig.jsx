@@ -147,7 +147,7 @@ export default function ClusterConfig() {
               Abbrechen
             </button>
             <button
-              style={{ padding: '8px 20px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--accent-blue)', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              className="btn-primary-sm"
               onClick={() => navigate(-1)}
             >
               Änderungen speichern

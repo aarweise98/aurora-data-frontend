@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 DEFAULTS = {
     "public_access": "false", "session_hours": "12", "audit_days": "90", "provider_name": "PocketID",
+    "provider_logout": "true",
     "oidc_issuer": config.OIDC_ISSUER, "oidc_client_id": config.OIDC_CLIENT_ID,
     "oidc_client_secret": config.OIDC_CLIENT_SECRET, "admin_group": config.ADMIN_GROUP,
     # "true", sobald sich ein Admin mit den aktuellen PocketID-Werten angemeldet hat.
@@ -57,6 +58,8 @@ def init() -> None:
     with connect() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        if "id_token" not in {r["name"] for r in c.execute("PRAGMA table_info(sessions)")}:
+            c.execute("ALTER TABLE sessions ADD COLUMN id_token TEXT NOT NULL DEFAULT ''")
     cleanup()
 
 

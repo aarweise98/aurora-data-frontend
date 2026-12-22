@@ -1,7 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useLayoutEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { SessionProvider } from './context/SessionContext'
 import { ThemeProvider } from './context/ThemeContext'
 import Sidebar from './components/Sidebar'
+import Dashboard from './pages/Dashboard'
 import Notebook from './pages/Notebook'
 import FileBrowser from './pages/FileBrowser'
 import AuroraCatalog from './pages/AuroraCatalog'
@@ -10,16 +12,29 @@ import DataPipeline from './pages/DataPipeline'
 import ComputeDashboard from './pages/ComputeDashboard'
 import ClusterConfig from './pages/ClusterConfig'
 import ProfileSettings from './pages/ProfileSettings'
-import PlatformSettings from './pages/PlatformSettings'
+import Admin from './pages/admin/Admin'
+
+// Notebook und Pipeline behalten ihr ursprüngliches Aussehen (siehe assets/css/frame.css).
+const CLASSIC = ['/notebook', '/pipeline']
+
+function PageStyle() {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    document.body.toggleAttribute('data-classic', CLASSIC.includes(pathname))
+  }, [pathname])
+  return null
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
         <SessionProvider>
+          <PageStyle />
           <Sidebar />
           <Routes>
-            <Route path="/" element={<Navigate to="/notebook" replace />} />
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/notebook" element={<Notebook />} />
             <Route path="/files" element={<FileBrowser />} />
             <Route path="/catalog" element={<AuroraCatalog />} />
@@ -28,7 +43,7 @@ export default function App() {
             <Route path="/compute" element={<ComputeDashboard />} />
             <Route path="/cluster-config" element={<ClusterConfig />} />
             <Route path="/profile" element={<ProfileSettings />} />
-            <Route path="/platform" element={<PlatformSettings />} />
+            <Route path="/admin" element={<Admin />} />
           </Routes>
         </SessionProvider>
       </ThemeProvider>

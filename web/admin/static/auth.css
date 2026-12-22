@@ -1,0 +1,59 @@
+/* Login, Einrichtung, Sperrseite: Aufbau wie in JobRadar, das Bild links ist Auroras eigenes. */
+:root {
+    --night: #0f2a3d;
+    --night-2: #163a54;
+    --grid: #2d5573;
+    --signal: #8fe3c0;
+    --paper: #f3f5f2;
+    --ink: #10202c;
+    --muted: #586a78;
+    --line: #c9d3d9;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 16px/1.5 "Schibsted Grotesk", system-ui, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, 0.85fr); min-height: 100vh; }
+
+.sky { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: #e8f1f5; background: radial-gradient(120% 90% at 50% 40%, var(--night-2), var(--night) 70%); }
+.sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pitch { position: relative; max-width: 40rem; padding: 0 clamp(28px, 5vw, 72px) clamp(32px, 7vh, 72px); }
+.pitch h1 { margin: 0 0 .9rem; font-size: clamp(2rem, 3.3vw, 3.25rem); line-height: 1.06; font-weight: 720; letter-spacing: -0.022em; text-wrap: balance; }
+.pitch p { margin: 0; max-width: 34rem; font-size: 1.06rem; color: #b6cbd8; text-wrap: pretty; }
+
+.panel { display: flex; flex-direction: column; padding: clamp(24px, 4vw, 48px) clamp(24px, 5vw, 64px); }
+.mark { display: inline-flex; align-items: center; gap: .55rem; align-self: flex-start; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.mark svg { width: 34px; height: 34px; }
+.formwrap { width: 100%; max-width: 360px; margin: auto 0; padding: 32px 0; }
+.formwrap h2 { margin: 0 0 1.6rem; font-size: 2rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.text { margin: 0 0 1.4rem; color: var(--muted); }
+
+.go { display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; min-height: 50px; padding: 6px 16px; margin-top: .4rem; border: 0; border-radius: 10px; background: var(--night); color: #fff; font: inherit; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; transition: background .15s; }
+.go svg { flex: none; }
+.go:hover { background: var(--night-2); }
+.go:disabled { opacity: .6; cursor: progress; }
+.go:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(143, 227, 192, .8); }
+.alt { margin: 1.4rem 0 0; color: var(--muted); }
+.alt a { color: var(--night); font-weight: 600; text-underline-offset: 3px; }
+.alt a:focus-visible, .mark:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+
+.fields { display: flex; flex-direction: column; }
+.fields label { margin: 0 0 .35rem; font-weight: 560; font-size: .95rem; }
+.fields input { height: 48px; padding: 0 14px; margin-bottom: 1.1rem; font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 10px; }
+.fields input[readonly] { color: var(--muted); background: transparent; }
+.fields input:focus { outline: none; border-color: var(--night); box-shadow: 0 0 0 4px rgba(143, 227, 192, .55); }
+
+.note { margin: 0 0 1.2rem; padding: .7rem .9rem; border-radius: 10px; font-size: .95rem; }
+.note.error { background: #fbe7e4; color: #a12a1d; }
+
+@media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .sky { position: relative; height: 290px; }
+    .pitch { padding: 0 24px 22px; }
+    .pitch h1 { margin: 0; font-size: 1.5rem; }
+    .pitch p, .mark { display: none; }
+    .panel { padding-top: 8px; }
+    .formwrap { margin: 0 auto; padding-top: 16px; }
+    .formwrap h2 { font-size: 1.6rem; margin-bottom: 1.2rem; }
+}

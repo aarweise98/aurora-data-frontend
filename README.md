@@ -5,16 +5,16 @@ React-Frontend plus Web-Container: Er liefert das Frontend aus, übernimmt die A
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/`, `assets/` | React-Frontend (Vite) |
+| `src/`, `assets/` | React-Frontend (Vite) mit Administration unter `src/pages/admin/` |
 | `web/app/` | Auslieferung, Anmeldung, Admin-API (FastAPI) |
-| `web/admin/` | Login-Seite und Admin-Panel |
+| `web/admin/` | Login, Einrichtung und Sperrseite |
 | `web/tests/` | Tests und ein kleiner Ersatz für PocketID |
 | `deploy/` | Compose-Datei für den Docker Manager von Hostinger |
 
 ## PocketID
 
 1. Gruppe mit dem Namen `aurora_admins` anlegen und Admins zuordnen.
-2. OIDC-Client anlegen: Callback-URL `https://aurora.weise.uk/auth/callback`, Public Client aus, PKCE an, unter den erweiterten Optionen die Client-ID `aurora-data`.
+2. OIDC-Client anlegen: Callback-URL `https://aurora.weise.uk/auth/callback`, Logout-Callback-URL `https://aurora.weise.uk/login`, Public Client aus, PKCE an, unter den erweiterten Optionen die Client-ID `aurora-data`.
 3. Beim Client die Gruppen erlauben, die sich anmelden dürfen.
 4. `https://aurora.weise.uk/setup` öffnen, den Einrichtungscode aus dem Container-Log eingeben und das Client-Secret eintragen.
 

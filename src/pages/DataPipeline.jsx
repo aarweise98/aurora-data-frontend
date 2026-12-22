@@ -595,7 +595,7 @@ const TOOLBOX = [
   },
 ]
 
-const INITIAL_NODES = [
+export const INITIAL_NODES = [
   { id: 1, label: 'PostgreSQL', sublabel: 'OnPrem Source',  x: 40,  y: 60,  type: 'source',    portLabel: 'JDBC Driver',  notebook: null },
   { id: 2, label: 'MySQL DB',   sublabel: 'OnPrem Source',  x: 40,  y: 210, type: 'source',    portLabel: 'JDBC Driver',  notebook: null },
   { id: 3, label: 'Spark ETL',  sublabel: 'Transformation', x: 320, y: 60,  type: 'transform', portLabel: 'PySpark',      notebook: '01_production_etl' },
@@ -604,7 +604,7 @@ const INITIAL_NODES = [
   { id: 6, label: 'PowerBI',    sublabel: 'Reporting',      x: 880, y: 135, type: 'sink',      portLabel: 'DirectQuery',  notebook: null },
 ]
 
-const INITIAL_CONNECTIONS = [
+export const INITIAL_CONNECTIONS = [
   { id: 1, fromId: 1, toId: 3 },
   { id: 2, fromId: 2, toId: 3 },
   { id: 3, fromId: 2, toId: 4 },

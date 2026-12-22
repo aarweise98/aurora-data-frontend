@@ -21,7 +21,7 @@ COOKIE_SECURE = _flag("COOKIE_SECURE", BASE_URL.startswith("https://"))
 DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
 # Ergebnis von "npm run build"
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", ROOT / "dist"))
-BASE_CSS = ROOT / "assets" / "css" / "all.css"
+SHARED_DIR = ROOT / "assets"  # Styles und Schrift, auch für Login und Admin-Panel
 ADMIN_DIR = Path(os.getenv("ADMIN_DIR", ROOT / "web" / "admin"))
 VERSION = os.getenv("APP_VERSION", "dev")
 

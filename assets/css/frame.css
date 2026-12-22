@@ -1,0 +1,153 @@
+/* Rahmen der Plattform: verbindet Aurora mit dem Aussehen von JobRadar.
+   Nachtblau, Papierton und Schrift kommen von JobRadar, Logo und Polarlicht-Farben von Aurora.
+   body[data-classic] (Notebook, Pipeline) behält das ursprüngliche Aussehen, nur die Seitenleiste ist gemeinsam. */
+:root {
+    --night: #0f2a3d;
+    --night-2: #163a54;
+    --signal: #8fe3c0;
+}
+
+/* :where hält die Spezifität bei 0, damit Code-Schriften der Seiten gewinnen. */
+:where(.sidebar, .sidebar *),
+:where(body:not([data-classic]), body:not([data-classic]) *) {
+    font-family: "Schibsted Grotesk", system-ui, sans-serif;
+}
+
+body:not([data-classic]) {
+    --bg-main: #f3f5f2;
+    --bg-panel: #ffffff;
+    --bg-canvas: #f3f5f2;
+    --bg-card: #ffffff;
+    --bg-card-hover: #eef2f4;
+    --text-main: #10202c;
+    --text-muted: #586a78;
+    --border-color: #dbe2e6;
+    --toolbar-bg: #ffffff;
+    --panel-tree-bg: #ffffff;
+    --shadow-fluid: none;
+    --radius-lg: 14px;
+    --radius-md: 12px;
+    --radius-sm: 10px;
+}
+body[data-theme="dark"]:not([data-classic]) {
+    --accent-blue: #4fb0ee;
+    --bg-main: #0b1d2a;
+    --bg-panel: #102838;
+    --bg-canvas: #0b1d2a;
+    --bg-card: #122c3e;
+    --bg-card-hover: #1a3a50;
+    --text-main: #eaf2f6;
+    --text-muted: #9db5c4;
+    --border-color: rgba(157, 187, 205, 0.18);
+    --toolbar-bg: #0f2535;
+    --panel-tree-bg: #0f2535;
+    --dropdown-bg: #15334a;
+    --dropdown-hover: #1d4260;
+}
+
+/* ---- Seitenleiste ---- */
+body .sidebar {
+    --text-main: #ffffff;
+    --text-muted: #a9c1d0;
+    --border-color: rgba(169, 193, 208, 0.2);
+    --bg-card-hover: rgba(255, 255, 255, 0.08);
+    --dropdown-bg: var(--night-2);
+    --dropdown-hover: rgba(255, 255, 255, 0.1);
+    --error-color: #ffb4a8;
+    background: var(--night);
+    border-right: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+body .sidebar.sidebar-expanded { width: 208px; min-width: 208px; }
+.sidebar .logo { margin-bottom: 20px; text-decoration: none; }
+.sidebar .logo-wordmark { font-size: 18px; font-weight: 720; letter-spacing: -0.01em; }
+.sidebar:not(.sidebar-expanded) :is(.logo-wordmark, .nav-label) { display: none; }
+body .sidebar .logo-wave-base { stroke: #ffffff !important; }
+body .sidebar .logo-wave-accent { stroke: url(#sidebarAuroraGradient) !important; }
+body .sidebar :is(.logo-node-primary, .logo-node-secondary) { fill: #ffffff !important; }
+body .sidebar .logo-star { fill: var(--signal) !important; }
+
+.sidebar .nav-items { gap: 4px; margin-top: 12px; }
+.sidebar .nav-item { height: 44px; border-radius: 10px; }
+.sidebar .nav-label { font-size: 14.5px; font-weight: 520; }
+.sidebar .nav-item::before { transform: none; background: rgba(255, 255, 255, 0.07); border-radius: 10px; }
+.sidebar .nav-item:hover { color: #ffffff; }
+.sidebar .nav-item.active,
+[data-theme="dark"] .sidebar .nav-item.active { color: #ffffff; }
+.sidebar .nav-item.active::before { background: rgba(255, 255, 255, 0.1); border: 0; }
+/* Das Signalgrün unter dem aktiven Menüpunkt von JobRadar, hier als Kante links. */
+.sidebar .nav-item.active::after { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--signal); }
+.sidebar .theme-toggle { background: none; }
+.sidebar .theme-toggle:hover { color: #ffffff; }
+.sidebar .sidebar-avatar { background: var(--night-2); border: 2px solid var(--signal); color: #ffffff; }
+.sidebar .fluent-dropdown { box-shadow: 0 12px 32px rgba(6, 18, 27, 0.35); }
+.sidebar :is(a, button):focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; border-radius: 10px; }
+
+/* ---- Überschriften, Kennzahlen, Knöpfe außerhalb von Notebook und Pipeline ---- */
+body:not([data-classic]) :is(.page-title, .settings-page-title) { font-size: 26px; font-weight: 720; letter-spacing: -0.02em; line-height: 1.2; }
+body:not([data-classic]) .page-title span { margin-top: 4px; letter-spacing: 0; }
+body:not([data-classic]) .metric-label { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 500; }
+body:not([data-classic]) .metric-value { font-weight: 720; letter-spacing: -0.02em; }
+body:not([data-classic]) .section-heading { font-size: 18px; font-weight: 680; letter-spacing: -0.01em; }
+body:not([data-classic]) :is(.settings-field-label, .user-table th) { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 560; }
+body:not([data-classic]) .live-graph-box { background: var(--bg-canvas); }
+body:not([data-classic]) .fluent-dropdown { box-shadow: 0 12px 32px rgba(16, 32, 44, 0.16); }
+body:not([data-classic]) .btn-primary-sm { background: var(--night); color: #ffffff; }
+body:not([data-classic]) .btn-primary-sm:hover { background: var(--night-2); }
+body[data-theme="dark"]:not([data-classic]) .btn-primary-sm { background: var(--signal); color: var(--night); }
+
+/* ---- Dashboard ---- */
+.dash { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg-canvas); color: var(--text-main); }
+.dash-inner { max-width: 1240px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 36px) 56px; }
+.dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.dash h1 { font-size: 32px; font-weight: 720; letter-spacing: -0.022em; line-height: 1.1; }
+.dash h2 { font-size: 19px; font-weight: 680; letter-spacing: -0.01em; }
+.dash-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dash-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--bg-card); color: var(--text-main); font-size: 15px; font-weight: 600; text-decoration: none; }
+.dash-btn:hover { background: var(--bg-card-hover); }
+.dash-btn.primary { background: var(--night); border-color: var(--night); color: #ffffff; }
+.dash-btn.primary:hover { background: var(--night-2); }
+[data-theme="dark"] .dash-btn.primary { background: var(--signal); border-color: var(--signal); color: var(--night); }
+.dash a:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+.dash-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 22px 24px; }
+.dash-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.dash-card-head a { font-size: 14px; font-weight: 560; color: var(--night-2); text-underline-offset: 3px; white-space: nowrap; }
+[data-theme="dark"] .dash-card-head a { color: var(--signal); }
+
+.dash-flow { margin-bottom: 18px; }
+.dash-flow-scroll { overflow-x: auto; }
+.dash-flow svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.dash-flow text { fill: var(--text-main); font-size: 14px; font-weight: 600; }
+.dash-flow .sub { fill: var(--text-muted); font-size: 12.5px; font-weight: 450; }
+
+.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.dash-kpi { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 14px 18px; }
+.dash-kpi b { display: block; white-space: nowrap; font-size: 30px; font-weight: 720; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.dash-kpi span { font-size: 14px; color: var(--text-muted); }
+
+.dash-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.dash-stack { display: grid; gap: 18px; }
+.dash-list { list-style: none; }
+.dash-list li + li { border-top: 1px solid var(--border-color); }
+.dash-row { display: flex; align-items: center; gap: 12px; padding: 11px 8px; margin: 0 -8px; border-radius: 8px; color: inherit; text-decoration: none; }
+a.dash-row:hover { background: var(--bg-card-hover); }
+.dash-row > svg { width: 18px; height: 18px; flex-shrink: 0; fill: var(--text-muted); }
+.dash-row .main { flex: 1; min-width: 0; }
+.dash-row .main strong { display: block; font-size: 15px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-row small { font-size: 13px; color: var(--text-muted); }
+.dash-row .side { font-size: 13.5px; color: var(--text-muted); white-space: nowrap; }
+.dash-state { display: inline-flex; align-items: center; gap: 7px; }
+.dash-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #1f9d6c; }
+.dash-state.off::before { background: var(--text-muted); }
+.dash-note { margin-top: 20px; font-size: 13.5px; color: var(--text-muted); }
+
+@media (max-width: 920px) {
+    .dash-cols { grid-template-columns: minmax(0, 1fr); }
+    .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+    .dash h1 { font-size: 26px; }
+    .dash-card { padding: 18px; }
+}

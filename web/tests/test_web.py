@@ -150,7 +150,7 @@ def test_api_path_is_free_and_files_do_not_leak():
 def test_server_knows_every_react_route():
     source = (main.config.ROOT / "src" / "App.jsx").read_text()
     routes = set(re.findall(r'path="/([\w-]+)"', source))
-    assert routes == main.PAGES
+    assert routes == main.PAGES | {"admin"}
 
 
 def test_bundle_needs_login():
@@ -159,7 +159,8 @@ def test_bundle_needs_login():
     assert guest.get(f"/assets/{name}").status_code == 401
     ok = user.get(f"/assets/{name}")
     assert ok.status_code == 200 and "immutable" in ok.headers["cache-control"]
-    assert guest.get("/ui/base.css").status_code == 200
+    for path in ("css/all.css", "css/frame.css", "fonts/schibsted-grotesk-latin-wght-normal.woff2"):
+        assert guest.get(f"/ui/{path}").status_code == 200
 
 
 def values(**changes):
@@ -239,3 +240,23 @@ def test_provider_name_on_login_page_is_escaped():
     admin.put("/admin/api/settings", headers=H, json={**body, "provider_name": '"><script>x</script>'})
     assert "<script>x" not in client().get("/login").text
     assert admin.put("/admin/api/settings", headers=H, json={**body, "provider_name": "  "}).status_code == 422
+
+
+def test_logout_ends_provider_session_unless_switched_off():
+    c = client("admin")
+    url = c.post("/auth/logout", headers=H).json()["next"]
+    assert url.startswith(f"{IDP}/end-session?") and "post_logout_redirect_uri" in url
+    assert c.get(url).url == f"{WEB}/login"
+    assert not c.get("/auth/me").json()["authenticated"]
+
+    c = client("admin")
+    body = {**c.get("/admin/api/settings").json(), "provider_logout": False}
+    assert c.put("/admin/api/settings", headers=H, json=body).status_code == 200
+    assert c.post("/auth/logout", headers=H).json() == {"next": "/login"}
+
+
+def test_old_database_gets_new_column():
+    with db.connect() as c:
+        c.execute("ALTER TABLE sessions DROP COLUMN id_token")
+    db.init()
+    assert client("user").get("/auth/me").json()["authenticated"]

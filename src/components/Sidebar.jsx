@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { initials, login, logout, useSession } from '../context/SessionContext'
 import { useTheme } from '../context/ThemeContext'
 
 const LogoSvg = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -5 222 222">
     <defs>
       <linearGradient id="sidebarAuroraGradient" x1="0%" y1="100%" x2="100%" y2="0%">
         <stop offset="0%" stopColor="#00f0ff" />
@@ -27,6 +27,12 @@ const LogoSvg = () => (
 )
 
 const NAV_ITEMS = [
+  {
+    path: '/dashboard',
+    title: 'Dashboard',
+    label: 'Dashboard',
+    icon: <path d="M4 4h7v9H4V4zm9 0h7v5h-7V4zM4 15h7v5H4v-5zm9-4h7v9h-7v-9z" />,
+  },
   {
     path: '/notebook',
     title: 'Workspace & Notebooks',
@@ -114,19 +120,9 @@ const USER_MENU = [
     label: 'Plattform',
     items: [
       {
-        label: 'Platform-Einstellungen',
-        route: '/platform',
-        icon: <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />,
-      },
-      {
         label: 'Cluster-Konfiguration',
         route: '/cluster-config',
         icon: <><path d="M12 2a7 7 0 0 0-7 7h2a5 5 0 0 1 10 0h2a7 7 0 0 0-7-7z" /><rect x="4" y="11" width="16" height="3" rx="1" opacity="0.75" /></>,
-      },
-      {
-        label: 'Plattform-Lizenz',
-        route: '/platform',
-        icon: <path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z" />,
       },
     ],
   },
@@ -143,23 +139,33 @@ const USER_MENU = [
   },
 ]
 
-const ADMIN_GROUP = {
-  group: 'admin',
-  items: [
-    {
-      label: 'Administration',
-      action: () => { window.location.href = '/admin' },
-      icon: <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3z" />,
-    },
-  ],
+const ADMIN_ITEM = {
+  label: 'Administration',
+  route: '/admin',
+  icon: <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3z" />,
 }
+
+const KEY = 'aurora-sidebar'
+
+// Auf breiten Bildschirmen startet die Leiste mit Beschriftung, danach gilt die letzte Wahl.
+function storedExpanded() {
+  let saved = null
+  try { saved = localStorage.getItem(KEY) } catch { /* Speicher gesperrt */ }
+  return saved ? saved === 'open' : window.innerWidth >= 1440
+}
+
+// Editoren brauchen die Breite, dort startet die Leiste immer eingeklappt.
+const EDITORS = ['/notebook', '/pipeline']
 
 export default function Sidebar() {
   const user = useSession()
   const role = !user.authenticated ? 'Nicht angemeldet' : user.is_admin ? 'Administrator' : 'Nutzer'
-  const menu = user.is_admin ? [ADMIN_GROUP, ...USER_MENU] : USER_MENU
+  const menu = USER_MENU.map(g => (
+    g.group === 'plattform' && user.is_admin ? { ...g, items: [ADMIN_ITEM, ...g.items] } : g
+  ))
   const { toggleTheme, theme } = useTheme()
   const navigate = useNavigate()
+  const isEditor = EDITORS.includes(useLocation().pathname)
   const [expanded, setExpanded] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
   const userContainerRef = useRef(null)
@@ -174,17 +180,26 @@ export default function Sidebar() {
     return () => document.removeEventListener('click', handleOutsideClick)
   }, [])
 
+  useLayoutEffect(() => { setExpanded(!isEditor && storedExpanded()) }, [isEditor])
+
+  function toggleExpanded() {
+    if (!isEditor) {
+      try { localStorage.setItem(KEY, expanded ? 'closed' : 'open') } catch { /* Speicher gesperrt */ }
+    }
+    setExpanded(!expanded)
+  }
+
   return (
     <nav className={`sidebar${expanded ? ' sidebar-expanded' : ''}`}>
-      <div className="logo" title="Aurora Data Platform">
+      <Link to="/dashboard" className="logo" title="Zum Dashboard">
         <LogoSvg />
         {expanded && <span className="logo-wordmark">Aurora</span>}
-      </div>
+      </Link>
 
       {/* Collapse / Expand toggle */}
       <button
         className="sidebar-toggle-btn"
-        onClick={() => setExpanded(e => !e)}
+        onClick={toggleExpanded}
         title={expanded ? 'Einklappen' : 'Ausklappen'}
       >
         {expanded ? (
@@ -264,7 +279,6 @@ export default function Sidebar() {
                   onClick={() => {
                     setShowUserMenu(false)
                     if (item.route) navigate(item.route)
-                    else if (item.action) item.action()
                     else if (item.session) user.authenticated ? logout() : login()
                   }}
                 >

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 // ── Virtual file system ───────────────────────────────────────────────────────
-const SHARED_FS = [
+export const SHARED_FS = [
   {
     id: 1, name: 'archive_2025', type: 'folder', modified: 'Vor 3 Tagen', size: '--', creator: 'Aaron Weise',
     children: [
@@ -22,7 +22,7 @@ const SHARED_FS = [
   { id: 5, name: '03_financial_reporting_sql', type: 'notebook-sql', modified: '04. Mai 2026',  size: '18 KB',  creator: 'Aaron Weise' },
 ]
 
-const PERSONAL_FS = [
+export const PERSONAL_FS = [
   { id: 51, name: 'meine_analysen', type: 'folder', modified: 'Heute', size: '--', creator: 'Aaron Weise', children: [] },
   { id: 52, name: 'explorative_eda', type: 'notebook-py',  modified: 'Heute, 09:14', size: '33 KB', creator: 'Aaron Weise' },
   { id: 53, name: 'revenue_kpis',    type: 'notebook-sql', modified: 'Gestern',      size: '9 KB',  creator: 'Aaron Weise' },

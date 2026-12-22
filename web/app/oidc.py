@@ -59,6 +59,22 @@ def redirect_uri() -> str:
     return f"{config.BASE_URL}/auth/callback"
 
 
+def logout_redirect_uri() -> str:
+    return f"{config.BASE_URL}/login"
+
+
+def logout_url(p: Provider, id_token: str) -> str | None:
+    """Adresse, die auch die Sitzung beim Anbieter beendet. None, wenn das nicht möglich ist."""
+    try:
+        endpoint = _load(p.issuer)[0].get("end_session_endpoint")
+    except (httpx.HTTPError, OidcError, KeyError, ValueError):
+        return None
+    if not endpoint or not id_token:
+        return None
+    return endpoint + "?" + urlencode({"id_token_hint": id_token, "client_id": p.client_id,
+                                       "post_logout_redirect_uri": logout_redirect_uri()})
+
+
 def check(p: Provider) -> None:
     """Prüft Adresse, Client-ID und Secret, bevor sie gespeichert werden. Wirft OidcError mit lesbarem Grund."""
     url = urlsplit(p.issuer)
@@ -123,4 +139,4 @@ def exchange(p: Provider, code: str, nonce: str, verifier: str) -> dict:
     info = u.json()
     if info.get("sub") != claims["sub"]:
         raise OidcError("Userinfo gehört zu einem anderen Nutzer")
-    return {**claims, **info}
+    return {**claims, **info, "id_token": tokens["id_token"]}

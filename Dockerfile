@@ -18,6 +18,7 @@ RUN pip install --no-cache-dir -r web/requirements.txt
 COPY web/app web/app
 COPY web/admin web/admin
 COPY assets/css assets/css
+COPY assets/fonts assets/fonts
 COPY --from=frontend /build/dist dist
 
 RUN useradd --system --uid 10001 --no-create-home aurora && mkdir /data && chown aurora /data

@@ -9,8 +9,8 @@ export function initials(name) {
 }
 
 export async function logout() {
-  await fetch('/auth/logout', { method: 'POST', headers: { 'X-Aurora-Request': '1' } })
-  window.location.href = '/login'
+  const r = await fetch('/auth/logout', { method: 'POST', headers: { 'X-Aurora-Request': '1' } })
+  window.location.href = (await r.json()).next
 }
 
 export function login() {

@@ -1,0 +1,38 @@
+/* Administration, ergänzt die settings-Klassen aus all.css */
+.admin-layout .settings-nav-item:focus-visible { outline: 3px solid var(--signal); }
+.admin-layout .settings-sidebar-title { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 560; }
+.admin-layout .settings-canvas > * { max-width: 1040px; }
+.admin-notice { margin-bottom: 20px; padding: 11px 16px; border-radius: 10px; font-size: 14.5px; background: rgba(31, 157, 108, 0.14); color: var(--text-main); }
+.admin-notice.error { background: rgba(212, 63, 58, 0.14); }
+
+.admin-table { overflow-x: auto; }
+.admin-table small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-muted); }
+.admin-table td { white-space: nowrap; }
+.admin-table td.end { text-align: right; }
+
+.admin-facts > div { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 7px 0; font-size: 14px; }
+.admin-facts dt { color: var(--text-muted); }
+.admin-facts dd { overflow-wrap: anywhere; }
+
+.admin-setting { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 14px 0; }
+.admin-setting + .admin-setting { border-top: 1px solid var(--border-color); }
+.admin-setting:first-child { padding-top: 0; }
+.admin-setting:last-child { padding-bottom: 0; }
+.admin-setting label { font-size: 15px; font-weight: 600; }
+.admin-setting p { max-width: 560px; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--text-muted); }
+.admin-setting .settings-input { flex: none; width: 170px; }
+.admin-setting .settings-input[type="number"] { width: 92px; }
+.admin-setting input[type="checkbox"] { flex: none; width: 20px; height: 20px; accent-color: var(--accent-blue); }
+
+@media (max-width: 860px) {
+    .admin-layout { flex-direction: column; min-width: 0; }
+    .admin-layout .settings-sidebar { display: flex; width: 100%; min-width: 0; padding: 8px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+    .admin-layout .settings-sidebar nav { display: flex; }
+    .admin-layout .settings-sidebar-title { display: none; }
+    .admin-layout .settings-nav-item { white-space: nowrap; }
+    .admin-layout .settings-canvas { padding: 20px 16px; }
+    .admin-setting { gap: 14px; }
+    .admin-setting:has(input:not([type="checkbox"])) { flex-direction: column; align-items: flex-start; }
+    .admin-facts > div { grid-template-columns: 120px 1fr; }
+    .admin-layout .settings-row { grid-template-columns: 1fr; }
+}

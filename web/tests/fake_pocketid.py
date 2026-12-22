@@ -36,7 +36,7 @@ def become(who: str):
 @app.get("/.well-known/openid-configuration")
 def discovery():
     return {"issuer": ISSUER, "authorization_endpoint": f"{ISSUER}/authorize", "token_endpoint": f"{ISSUER}/token",
-            "userinfo_endpoint": f"{ISSUER}/userinfo", "jwks_uri": f"{ISSUER}/jwks"}
+            "userinfo_endpoint": f"{ISSUER}/userinfo", "end_session_endpoint": f"{ISSUER}/end-session", "jwks_uri": f"{ISSUER}/jwks"}
 
 
 @app.get("/jwks")
@@ -74,6 +74,12 @@ async def token(request: Request):
     access = secrets.token_urlsafe(8)
     tokens[access] = q["user"]
     return {"access_token": access, "token_type": "Bearer", "id_token": jwt.encode(claims, key, "RS256", headers={"kid": "k1"})}
+
+
+@app.get("/end-session")
+def end_session(id_token_hint: str, post_logout_redirect_uri: str):
+    jwt.decode(id_token_hint, key.public_key(), ["RS256"], options={"verify_aud": False})
+    return RedirectResponse(post_logout_redirect_uri, 303)
 
 
 @app.get("/userinfo")

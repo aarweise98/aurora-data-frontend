@@ -21,9 +21,9 @@ from . import config, db, oidc
 
 log = logging.getLogger("uvicorn.error")
 STARTED = time.time()
-HOME = "/notebook"
+HOME = "/dashboard"
 # Muss zu den Routen in src/App.jsx passen (ein Test vergleicht beide).
-PAGES = {"notebook", "files", "catalog", "sql", "pipeline", "compute", "cluster-config", "profile", "platform"}
+PAGES = {"dashboard", "notebook", "files", "catalog", "sql", "pipeline", "compute", "cluster-config", "profile"}
 ASSETS = {p.name for p in (config.FRONTEND_DIR / "assets").glob("*")}
 
 STRICT_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
@@ -50,7 +50,7 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
     response.headers.setdefault("Content-Security-Policy",
-                                PAGE_CSP if path.lstrip("/") in PAGES else STRICT_CSP)
+                                PAGE_CSP if path.lstrip("/") in PAGES or path == "/admin" else STRICT_CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     # Dateinamen unter /assets enthalten einen Hash und ändern sich mit jedem Build.
@@ -84,6 +84,15 @@ def _drop_cookie(response, name: str) -> None:
     response.delete_cookie(name, path="/", httponly=True, secure=config.COOKIE_SECURE, samesite="lax")
 
 
+def auth_page(name: str, title: str, status: int = 200, **values: str) -> HTMLResponse:
+    """Login, Einrichtung und Sperrseite teilen sich den Rahmen aus shell.html."""
+    page = (config.ADMIN_DIR / "shell.html").read_text(encoding="utf-8")
+    page = page.replace("{{content}}", (config.ADMIN_DIR / f"{name}.html").read_text(encoding="utf-8"))
+    for key, value in {"title": title, **values}.items():
+        page = page.replace("{{" + key + "}}", html.escape(value))
+    return HTMLResponse(page, status)
+
+
 def current_user(request: Request) -> dict | None:
     token = request.cookies.get(config.SESSION_COOKIE)
     if not token:
@@ -91,7 +100,7 @@ def current_user(request: Request) -> dict | None:
     now = int(time.time())
     with db.connect() as c:
         row = c.execute(
-            "SELECT s.id AS session_id, s.last_seen, u.* FROM sessions s JOIN users u ON u.sub = s.sub "
+            "SELECT s.id AS session_id, s.last_seen, s.id_token, u.* FROM sessions s JOIN users u ON u.sub = s.sub "
             "WHERE s.token_hash = ? AND s.expires > ? AND u.blocked = 0", (_hash(token), now)).fetchone()
         if row and now - row["last_seen"] > 60:
             c.execute("UPDATE sessions SET last_seen = ? WHERE id = ?", (now, row["session_id"]))
@@ -152,7 +161,7 @@ class ProviderBody(BaseModel):
 def provider_view() -> dict:
     p = oidc.current()
     return {"issuer": p.issuer, "client_id": p.client_id, "secret_set": bool(p.client_secret),
-            "admin_group": p.admin_group, "callback": oidc.redirect_uri()}
+            "admin_group": p.admin_group, "callback": oidc.redirect_uri(), "logout_callback": oidc.logout_redirect_uri()}
 
 
 def save_provider(body: ProviderBody, actor: str, ip: str, keep_session: int = 0) -> bool:
@@ -187,7 +196,7 @@ def save_provider(body: ProviderBody, actor: str, ip: str, keep_session: int = 0
 def setup_page():
     if not setup_open():
         return RedirectResponse("/login", 303)
-    return FileResponse(config.ADMIN_DIR / "setup.html")
+    return auth_page("setup", "Einrichtung")
 
 
 @app.get("/setup/api/state")
@@ -216,8 +225,7 @@ def login_page(error: str = ""):
         untouched = fresh and not db.setting(c, "oidc_client_secret")
     if untouched and not error and setup_open():
         return RedirectResponse("/setup", 303)
-    page = (config.ADMIN_DIR / "login.html").read_text(encoding="utf-8")
-    return HTMLResponse(page.replace("{{provider}}", html.escape(name)))
+    return auth_page("login", "Anmelden", provider=name)
 
 
 @app.get("/auth/login")
@@ -284,10 +292,10 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
     token = secrets.token_urlsafe(32)
     with db.connect() as c:
         lifetime = int(db.setting(c, "session_hours")) * 3600
-        c.execute("INSERT INTO sessions (token_hash, sub, created, expires, last_seen, ip, user_agent) "
-                  "VALUES (?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO sessions (token_hash, sub, created, expires, last_seen, ip, user_agent, id_token) "
+                  "VALUES (?,?,?,?,?,?,?,?)",
                   (_hash(token), sub, now, now + lifetime, now, ip,
-                   request.headers.get("user-agent", "-")[:300]))
+                   request.headers.get("user-agent", "-")[:300], claims["id_token"]))
         db.audit(c, name, "login", "Admin" if is_admin else "Nutzer", ip)
         if is_admin and oidc.current() == provider:
             db.save(c, "oidc_confirmed", "true")
@@ -300,11 +308,14 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
 @app.post("/auth/logout", dependencies=[Depends(same_origin)])
 def auth_logout(request: Request):
     user = current_user(request)
+    target = "/login"
     if user:
         with db.connect() as c:
+            if db.setting(c, "provider_logout") == "true":
+                target = oidc.logout_url(oidc.current(), user["id_token"]) or target
             c.execute("DELETE FROM sessions WHERE id = ?", (user["session_id"],))
             db.audit(c, user["name"], "logout", "", _ip(request))
-    response = JSONResponse({"ok": True})
+    response = JSONResponse({"next": target})
     _drop_cookie(response, config.SESSION_COOKIE)
     return response
 
@@ -326,8 +337,8 @@ def admin_page(request: Request):
     if not user:
         return RedirectResponse("/login?next=/admin", 303)
     if not user["is_admin"]:
-        return FileResponse(config.ADMIN_DIR / "forbidden.html", status_code=403)
-    return FileResponse(config.ADMIN_DIR / "admin.html")
+        return auth_page("forbidden", "Kein Zugriff", 403)
+    return FileResponse(config.FRONTEND_DIR / "index.html")
 
 
 @app.get("/admin/api/overview")
@@ -419,6 +430,7 @@ class SettingsBody(BaseModel):
     public_access: bool
     session_hours: int = Field(ge=1, le=720)
     audit_days: int = Field(ge=1, le=3650)
+    provider_logout: bool = True
     provider_name: str = Field(min_length=1, max_length=40, pattern=r"\S")
 
 
@@ -428,13 +440,15 @@ def admin_settings(_: dict = Depends(require_admin)):
         return {"public_access": db.setting(c, "public_access") == "true",
                 "session_hours": int(db.setting(c, "session_hours")),
                 "audit_days": int(db.setting(c, "audit_days")),
-                "provider_name": db.setting(c, "provider_name")}
+                "provider_name": db.setting(c, "provider_name"),
+                "provider_logout": db.setting(c, "provider_logout") == "true"}
 
 
 @app.put("/admin/api/settings", dependencies=[Depends(same_origin)])
 def admin_save_settings(body: SettingsBody, request: Request, admin: dict = Depends(require_admin)):
     values = {"public_access": str(body.public_access).lower(), "session_hours": str(body.session_hours),
-              "audit_days": str(body.audit_days), "provider_name": body.provider_name.strip()}
+              "audit_days": str(body.audit_days), "provider_name": body.provider_name.strip(),
+              "provider_logout": str(body.provider_logout).lower()}
     with db.connect() as c:
         for key, value in values.items():
             old = db.setting(c, key)
@@ -471,11 +485,8 @@ def index():
     return RedirectResponse(HOME, 303)
 
 
-@app.get("/ui/base.css")
-def base_css():
-    return FileResponse(config.BASE_CSS)
-
-
+for shared in ("css", "fonts"):
+    app.mount(f"/ui/{shared}", StaticFiles(directory=config.SHARED_DIR / shared), name=f"ui-{shared}")
 app.mount("/ui", StaticFiles(directory=config.ADMIN_DIR / "static"), name="ui")
 
 
