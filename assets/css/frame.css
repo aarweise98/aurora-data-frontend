@@ -155,3 +155,6 @@ a.dash-row:hover { background: var(--bg-card-hover); }
 /* ---- Logos der Dienste: im dunklen Design auf heller Fläche, damit auch schwarze Marken sichtbar bleiben ---- */
 .service-logo { display: block; flex-shrink: 0; object-fit: contain; }
 [data-theme="dark"] .service-logo { padding: calc(var(--size) * 0.1); border-radius: calc(var(--size) * 0.22); background: #ffffff; }
+
+/* Farbiger Text und Eingabefeld liegen übereinander: Nur mit gleicher Schrift sitzt der Cursor richtig. */
+.code-editor-highlight * { font-family: inherit; }
