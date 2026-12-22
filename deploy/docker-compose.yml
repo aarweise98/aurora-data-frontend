@@ -27,7 +27,7 @@ services:
 
   # Java-Backend mit eingebetteter DuckDB. Kein Port und kein Traefik-Label: nur "web" erreicht es.
   api:
-    image: ${API_IMAGE:-ghcr.io/aarweise98/aurora-data-backend:latest}
+    image: ${API_IMAGE:-ghcr.io/aarweise98/aurora-data-backend:query}
     restart: unless-stopped
     mem_limit: 1g
     volumes:
