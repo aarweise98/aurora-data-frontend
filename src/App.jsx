@@ -15,6 +15,7 @@ import Admin from './pages/admin/Admin'
 
 // Der Code-Editor ist groß und wird erst beim Öffnen geladen.
 const SqlEditor = lazy(() => import('./pages/SqlEditor'))
+const Ingest = lazy(() => import('./pages/Ingest'))
 const Notebook = lazy(() => import('./pages/Notebook'))
 
 // Notebook und Pipeline behalten ihr ursprüngliches Aussehen (siehe assets/css/frame.css).
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/notebook" element={<Notebook />} />
+            <Route path="/ingest" element={<Ingest />} />
             <Route path="/files" element={<FileBrowser />} />
             <Route path="/catalog" element={<AuroraCatalog />} />
             <Route path="/sql" element={<SqlEditor />} />

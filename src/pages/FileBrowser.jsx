@@ -12,6 +12,7 @@ import {
   listFiles, mayWrite, readFile, SPACES, storeFile, typeLabel, updateFile,
 } from '../lib/files'
 import Preview from './explorer/Preview'
+import { LOADABLE } from './ingest/types'
 import { runQuery } from './sql/api'
 import { summary } from './sql/panels'
 import { download } from './sql/export'
@@ -227,6 +228,7 @@ export default function FileBrowser() {
   const actions = item => [
     ['Öffnen', () => open(item)],
     item.type === 'sql' && ['Ausführen', () => run(item)],
+    user.is_admin && item.type === 'file' && LOADABLE.test(item.name) && ['Als Tabelle laden', () => navigate(`/ingest?datei=${item.id}`)],
     null,
     writable && ['Ausschneiden', () => setClipboard({ id: item.id, cut: true })],
     ['Kopieren', () => setClipboard({ id: item.id })],

@@ -25,6 +25,7 @@ const ICONS = {
 }
 ICONS['Lösen'] = ICONS.Anheften
 ICONS['Neuer Ordner'] = 'M20 6h-8l-2-2H4c-1.100 0-2 .9-2 2v12c0 1.100.9 2 2 2h16c1.100 0 2-.9 2-2V8c0-1.100-.9-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z'
+ICONS['Als Tabelle laden'] = 'M11 3h2v8.200l3.100-3.100 1.400 1.400L12 15 6.500 9.500l1.400-1.400L11 11.200V3zM4 14h2v5h12v-5h2v7H4v-7z'
 ICONS['Sortieren'] = 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z'
 
 export const Icon = ({ name, size = 28 }) => (

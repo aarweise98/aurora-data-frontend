@@ -1,6 +1,6 @@
 """Aurora Web: liefert das React-Frontend aus, meldet über PocketID an, stellt das Admin-Panel bereit.
 
-Unter /api/sql und /api/files reicht er angemeldete Anfragen an das Java-Backend im zweiten Container weiter.
+Unter /api/sql, /api/files und /api/ingest reicht er angemeldete Anfragen an das Java-Backend im zweiten Container weiter.
 """
 import hashlib
 import html
@@ -23,7 +23,7 @@ log = logging.getLogger("uvicorn.error")
 STARTED = time.time()
 HOME = "/dashboard"
 # Muss zu den Routen in src/App.jsx passen (ein Test vergleicht beide).
-PAGES = {"dashboard", "notebook", "files", "catalog", "sql", "pipeline", "compute", "cluster-config", "profile"}
+PAGES = {"dashboard", "notebook", "files", "ingest", "catalog", "sql", "pipeline", "compute", "cluster-config", "profile"}
 ASSETS = {p.name for p in (config.FRONTEND_DIR / "assets").glob("*")}
 
 STRICT_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
@@ -480,6 +480,7 @@ MAX_BODY = 51 * 1024 * 1024
 @app.api_route("/api/sql/{path:path}", methods=METHODS)
 @app.api_route("/api/files/{path:path}", methods=METHODS)
 @app.api_route("/api/files", methods=METHODS)
+@app.api_route("/api/ingest/{path:path}", methods=METHODS)
 async def backend(request: Request):
     """Prüft Anmeldung und Herkunft und nennt dem Backend den Nutzer. Gäste kommen nie durch."""
     user = current_user(request)

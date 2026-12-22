@@ -134,11 +134,11 @@ export function Result({ state }) {
   )
 }
 
-export function ResultTable({ result: { columns, rows } }) {
+export function ResultTable({ result: { columns, rows }, types }) {
   return (
         <div className="sql-table-scroll">
           <table className="data-table">
-            <thead><tr>{columns.map((c, i) => <th key={i} title={c.type} className={isNumeric(c.type) ? 'num' : ''}>{c.name}</th>)}</tr></thead>
+            <thead><tr>{columns.map((c, i) => <th key={i} title={c.type} className={isNumeric(c.type) ? 'num' : ''}>{c.name}{types && <small>{c.type}</small>}</th>)}</tr></thead>
             <tbody>
               {rows.map((row, r) => (
                 <tr key={r}>{row.map((v, i) => <td key={i} className={isNumeric(columns[i].type) ? 'num' : columns[i].name === 'explain_value' ? 'plan' : ''}>{v === null ? <em>NULL</em> : v}</td>)}</tr>

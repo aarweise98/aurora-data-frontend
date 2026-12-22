@@ -279,6 +279,7 @@ def test_backend_gets_the_real_user_only():
 def test_files_reach_the_backend_with_the_name():
     guest, admin = client(), client("admin")
     assert guest.get("/api/files").status_code == guest.get("/api/files/1").status_code == 401
+    assert guest.get("/api/ingest/connections").status_code == 401
     assert guest.patch("/api/files/1", headers=H, json={}).status_code == 401
     r = admin.post("/api/files", headers=H, json={"name": "q"}).json()
     assert (r["path"], unquote(r["name"])) == ("api/files", admin.get("/auth/me").json()["name"])
