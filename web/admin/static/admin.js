@@ -127,23 +127,37 @@ const views = {
     },
 
     async settings() {
-        const s = await api('settings');
+        const [s, provider] = await Promise.all([api('settings'), api('provider')]);
         const access = el('input', { type: 'checkbox', id: 'public', checked: s.public_access });
         const hours = el('input', { type: 'number', id: 'hours', min: 1, max: 720, required: true, value: s.session_hours });
+        const days = el('input', { type: 'number', id: 'days', min: 1, max: 3650, required: true, value: s.audit_days });
         const row = (input, label, text) => el('div', { className: 'setting' },
             el('div', {}, el('label', { htmlFor: input.id, textContent: label }), el('p', { textContent: text })), input);
         const form = el('form', { className: 'settings' },
             row(access, 'Frontend öffentlich zeigen', 'Jeder kann die Seiten ohne Anmeldung ansehen. Das Admin-Panel bleibt geschützt.'),
             row(hours, 'Sitzungsdauer in Stunden', 'Gilt für neue Anmeldungen. Geänderte Admin-Rechte aus PocketID greifen ebenfalls erst bei der nächsten Anmeldung.'),
+            row(days, 'Protokoll aufbewahren in Tagen', 'Ältere Einträge werden automatisch gelöscht.'),
             el('button', { className: 'btn primary', type: 'submit', textContent: 'Speichern' }));
         form.addEventListener('submit', async event => {
             event.preventDefault();
             try {
-                await api('settings', 'PUT', { public_access: access.checked, session_hours: Number(hours.value) });
+                await api('settings', 'PUT', { public_access: access.checked, session_hours: Number(hours.value), audit_days: Number(days.value) });
                 say('Einstellungen gespeichert.');
             } catch (error) { say(error.message, true); }
         });
-        return [form];
+        const login = providerForm(provider, async body => {
+            try {
+                const { changed } = await api('provider', 'PUT', body);
+                if (changed) await show('settings', true);
+                say(changed ? 'Gespeichert. Bleib angemeldet und teste den Login zuerst in einem privaten Fenster.' : 'Verbindung geprüft, es hat sich nichts geändert.');
+            } catch (error) { say(error.message, true); }
+        });
+        return [
+            el('h2', { textContent: 'Zugriff' }), form,
+            el('h2', { textContent: 'Anmeldung über PocketID' }),
+            el('p', { className: 'hint', textContent: 'Beim Speichern prüft Aurora die Werte direkt bei PocketID. Nach einer Änderung müssen sich alle anderen neu anmelden.' }),
+            login,
+        ];
     },
 };
 

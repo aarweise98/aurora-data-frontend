@@ -3,47 +3,90 @@ import base64
 import hashlib
 import threading
 import time
-from urllib.parse import urlencode
+from dataclasses import dataclass
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import jwt
 
-from . import config
+from . import config, db
 
 ALGORITHMS = ["RS256", "PS256", "ES256", "ES384"]
 _lock = threading.Lock()
-_meta: dict | None = None
-_meta_at = 0.0
-_jwks: jwt.PyJWKClient | None = None
+_cache: dict[str, tuple[float, dict, jwt.PyJWKClient]] = {}
 
 
 class OidcError(Exception):
     pass
 
 
-def metadata() -> dict:
-    global _meta, _meta_at, _jwks
+@dataclass(frozen=True)
+class Provider:
+    issuer: str
+    client_id: str
+    client_secret: str
+    admin_group: str
+
+    def client_auth(self) -> dict:
+        """Privater Client: HTTP Basic. Public Client: nur die Client-ID im Formular."""
+        if self.client_secret:
+            return {"auth": httpx.BasicAuth(self.client_id, self.client_secret)}
+        return {}
+
+
+def current() -> Provider:
+    with db.connect() as c:
+        return Provider(db.setting(c, "oidc_issuer"), db.setting(c, "oidc_client_id"),
+                        db.setting(c, "oidc_client_secret"), db.setting(c, "admin_group"))
+
+
+def _load(issuer: str) -> tuple[dict, jwt.PyJWKClient]:
     with _lock:
-        if _meta is None or time.time() - _meta_at > 3600:
-            r = httpx.get(f"{config.OIDC_ISSUER}/.well-known/openid-configuration", timeout=8)
+        hit = _cache.get(issuer)
+        if hit is None or time.time() - hit[0] > 3600:
+            r = httpx.get(f"{issuer}/.well-known/openid-configuration", timeout=8)
             r.raise_for_status()
             data = r.json()
-            if data.get("issuer", "").rstrip("/") != config.OIDC_ISSUER:
-                raise OidcError("Issuer stimmt nicht mit OIDC_ISSUER überein")
-            _meta, _meta_at = data, time.time()
-            _jwks = jwt.PyJWKClient(data["jwks_uri"], timeout=8)
-        return _meta
+            if data.get("issuer", "").rstrip("/") != issuer:
+                raise OidcError("Der Anbieter nennt eine andere Adresse als die eingetragene")
+            hit = (time.time(), data, jwt.PyJWKClient(data["jwks_uri"], timeout=8))
+            _cache.clear()
+            _cache[issuer] = hit
+        return hit[1], hit[2]
 
 
 def redirect_uri() -> str:
     return f"{config.BASE_URL}/auth/callback"
 
 
-def authorize_url(state: str, nonce: str, verifier: str) -> str:
+def check(p: Provider) -> None:
+    """Prüft Adresse, Client-ID und Secret, bevor sie gespeichert werden. Wirft OidcError mit lesbarem Grund."""
+    url = urlsplit(p.issuer)
+    if url.scheme != "https" and url.hostname not in {"localhost", "127.0.0.1"} or not url.hostname:
+        raise OidcError("Die PocketID-Adresse muss mit https:// beginnen")
+    try:
+        meta, _ = _load(p.issuer)
+        # Ein erfundener Code: stimmt der Client, lehnt PocketID nur den Code ab, sonst den Client.
+        form = {"grant_type": "authorization_code", "code": "aurora-check", "redirect_uri": redirect_uri(),
+                "code_verifier": "aurora-check-" + "x" * 40}
+        if not p.client_secret:
+            form["client_id"] = p.client_id
+        r = httpx.post(meta["token_endpoint"], data=form, timeout=10, **p.client_auth())
+    except (httpx.HTTPError, httpx.InvalidURL, KeyError, ValueError) as exc:
+        raise OidcError("PocketID ist unter dieser Adresse nicht erreichbar") from exc
+    try:
+        error = r.json().get("error")
+    except (ValueError, AttributeError):
+        error = None
+    if r.status_code == 401 or error == "invalid_client":
+        raise OidcError("PocketID kennt diese Kombination aus Client-ID und Secret nicht")
+
+
+def authorize_url(p: Provider, state: str, nonce: str, verifier: str) -> str:
     digest = hashlib.sha256(verifier.encode()).digest()
-    return metadata()["authorization_endpoint"] + "?" + urlencode({
+    return _load(p.issuer)[0]["authorization_endpoint"] + "?" + urlencode({
         "response_type": "code",
-        "client_id": config.OIDC_CLIENT_ID,
+        "client_id": p.client_id,
         "redirect_uri": redirect_uri(),
         "scope": "openid profile email groups",
         "state": state,
@@ -53,24 +96,21 @@ def authorize_url(state: str, nonce: str, verifier: str) -> str:
     })
 
 
-def exchange(code: str, nonce: str, verifier: str) -> dict:
+def exchange(p: Provider, code: str, nonce: str, verifier: str) -> dict:
     """Tauscht den Code ein, prüft das ID-Token und liefert die Claims."""
-    meta = metadata()
+    meta, jwks = _load(p.issuer)
     form = {"grant_type": "authorization_code", "code": code,
             "redirect_uri": redirect_uri(), "code_verifier": verifier}
-    auth = None
-    if config.OIDC_CLIENT_SECRET:
-        auth = httpx.BasicAuth(config.OIDC_CLIENT_ID, config.OIDC_CLIENT_SECRET)
-    else:
-        form["client_id"] = config.OIDC_CLIENT_ID
-    r = httpx.post(meta["token_endpoint"], data=form, auth=auth, timeout=10)
+    if not p.client_secret:
+        form["client_id"] = p.client_id
+    r = httpx.post(meta["token_endpoint"], data=form, timeout=10, **p.client_auth())
     if r.status_code != 200:
         raise OidcError(f"Token-Endpunkt antwortete mit {r.status_code}")
     tokens = r.json()
 
-    key = _jwks.get_signing_key_from_jwt(tokens["id_token"]).key
+    key = jwks.get_signing_key_from_jwt(tokens["id_token"]).key
     claims = jwt.decode(tokens["id_token"], key, algorithms=ALGORITHMS,
-                        audience=config.OIDC_CLIENT_ID, issuer=meta["issuer"], leeway=30,
+                        audience=p.client_id, issuer=meta["issuer"], leeway=30,
                         options={"require": ["exp", "iat", "sub", "aud", "iss"]})
     if claims.get("nonce") != nonce:
         raise OidcError("Nonce stimmt nicht überein")

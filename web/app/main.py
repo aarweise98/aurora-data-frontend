@@ -36,8 +36,8 @@ PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init()
-    if not config.OIDC_CLIENT_ID:
-        log.warning("OIDC_CLIENT_ID fehlt: Anmeldung ist deaktiviert")
+    if setup_open():
+        new_setup_code()
     yield
 
 
@@ -115,20 +115,113 @@ def same_origin(request: Request) -> None:
         raise HTTPException(403, "Anfrage abgelehnt")
 
 
+# ---------- Einrichtung ----------
+# Offen, bis sich ein Admin mit den aktuellen PocketID-Werten angemeldet hat. Der Code steht nur im
+# Container-Log, also dort, wo ausschließlich der Betreiber des Servers hinkommt.
+
+_setup_code = ""
+
+
+def setup_open() -> bool:
+    with db.connect() as c:
+        return config.SETUP_MODE or db.setting(c, "oidc_confirmed") != "true"
+
+
+def new_setup_code() -> None:
+    global _setup_code
+    _setup_code = secrets.token_hex(8)
+    log.warning("Einrichtungscode für %s/setup: %s", config.BASE_URL, _setup_code)
+
+
+def require_setup(request: Request) -> None:
+    if not setup_open():
+        raise HTTPException(403, "Die Einrichtung ist abgeschlossen")
+    code = request.headers.get("x-setup-code", "").strip()
+    if not _setup_code or not secrets.compare_digest(code.encode(), _setup_code.encode()):
+        raise HTTPException(403, "Der Code stimmt nicht. Er steht im Log des Containers.")
+
+
+class ProviderBody(BaseModel):
+    issuer: str = Field(min_length=1, max_length=300)
+    client_id: str = Field(min_length=1, max_length=200)
+    client_secret: str = Field(default="", max_length=500)  # leer: bisheriges Secret behalten
+    admin_group: str = Field(min_length=1, max_length=200)
+
+
+def provider_view() -> dict:
+    p = oidc.current()
+    return {"issuer": p.issuer, "client_id": p.client_id, "secret_set": bool(p.client_secret),
+            "admin_group": p.admin_group, "callback": oidc.redirect_uri()}
+
+
+def save_provider(body: ProviderBody, actor: str, ip: str, keep_session: int = 0) -> bool:
+    """Prüft und speichert die PocketID-Werte. Liefert False, wenn sich nichts geändert hat."""
+    old = oidc.current()
+    new = oidc.Provider(body.issuer.strip().rstrip("/"), body.client_id.strip(),
+                        body.client_secret.strip() or old.client_secret, body.admin_group.strip())
+    if not (new.issuer and new.client_id and new.admin_group):
+        raise HTTPException(400, "Bitte alle Felder ausfüllen")
+    if new.issuer != old.issuer and old.client_secret and not body.client_secret.strip():
+        raise HTTPException(400, "Trage bei einer neuen PocketID-Adresse auch das Secret neu ein")
+    try:
+        oidc.check(new)
+    except oidc.OidcError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if new == old:
+        return False
+    names = {"issuer": "Adresse", "client_id": "Client-ID", "client_secret": "Secret", "admin_group": "Admin-Gruppe"}
+    changed = [label for field, label in names.items() if getattr(new, field) != getattr(old, field)]
+    with db.connect() as c:
+        for key, value in (("oidc_issuer", new.issuer), ("oidc_client_id", new.client_id),
+                           ("oidc_client_secret", new.client_secret), ("admin_group", new.admin_group),
+                           ("oidc_confirmed", "false")):
+            db.save(c, key, value)
+        # Rechte stammen aus den alten Werten: alle anderen müssen sich neu anmelden.
+        c.execute("DELETE FROM sessions WHERE id != ?", (keep_session,))
+        db.audit(c, actor, "setting_changed", "PocketID: " + ", ".join(changed), ip)
+    return True
+
+
+@app.get("/setup")
+def setup_page():
+    if not setup_open():
+        return RedirectResponse("/login", 303)
+    return FileResponse(config.ADMIN_DIR / "setup.html")
+
+
+@app.get("/setup/api/state")
+def setup_state():
+    return {"open": setup_open()}
+
+
+@app.get("/setup/api/provider", dependencies=[Depends(require_setup)])
+def setup_provider():
+    return provider_view()
+
+
+@app.put("/setup/api/provider", dependencies=[Depends(same_origin), Depends(require_setup)])
+def setup_save(body: ProviderBody, request: Request):
+    save_provider(body, "Einrichtung", _ip(request))
+    return {"ok": True}
+
+
 # ---------- Anmeldung ----------
 
 @app.get("/login")
-def login_page():
+def login_page(error: str = ""):
+    with db.connect() as c:
+        fresh = not c.execute("SELECT 1 FROM settings WHERE key = 'oidc_client_id'").fetchone()
+        untouched = fresh and not db.setting(c, "oidc_client_secret")
+    if untouched and not error and setup_open():
+        return RedirectResponse("/setup", 303)
     return FileResponse(config.ADMIN_DIR / "login.html")
 
 
 @app.get("/auth/login")
 def auth_login(request: Request, next: str | None = None):
-    if not config.OIDC_CLIENT_ID:
-        return RedirectResponse("/login?error=config", 303)
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     try:
-        url = oidc.authorize_url(state, nonce, verifier)
+        url = oidc.authorize_url(oidc.current(), state, nonce, verifier)
     except (httpx.HTTPError, oidc.OidcError, KeyError, ValueError) as exc:
         log.error("PocketID nicht erreichbar: %s", exc)
         return RedirectResponse("/login?error=provider", 303)
@@ -162,10 +255,11 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
         return fail("state", "Anmeldevorgang abgelaufen")
     if error or not code:
         return fail("denied", "Von PocketID abgelehnt")
-    if iss and iss.rstrip("/") != config.OIDC_ISSUER:
+    provider = oidc.current()
+    if iss and iss.rstrip("/") != provider.issuer:
         return fail("provider", "Antwort von falschem Issuer")
     try:
-        claims = oidc.exchange(code, pending[0]["nonce"], pending[0]["verifier"])
+        claims = oidc.exchange(provider, code, pending[0]["nonce"], pending[0]["verifier"])
     except (httpx.HTTPError, oidc.OidcError, jwt.PyJWTError, KeyError, ValueError) as exc:
         log.error("Anmeldung fehlgeschlagen: %s: %s", type(exc).__name__, exc)
         return fail("provider", f"Prüfung fehlgeschlagen ({type(exc).__name__})")
@@ -174,7 +268,7 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
     email = claims.get("email") or ""
     name = claims.get("name") or claims.get("preferred_username") or email or sub
     groups = claims.get("groups")
-    is_admin = isinstance(groups, list) and bool(config.ADMIN_GROUP) and config.ADMIN_GROUP in groups
+    is_admin = isinstance(groups, list) and bool(provider.admin_group) and provider.admin_group in groups
     with db.connect() as c:
         c.execute("INSERT INTO users (sub, name, email, is_admin, first_login, last_login) "
                   "VALUES (?,?,?,?,?,?) ON CONFLICT(sub) DO UPDATE SET name=excluded.name, "
@@ -192,6 +286,8 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
                   (_hash(token), sub, now, now + lifetime, now, ip,
                    request.headers.get("user-agent", "-")[:300]))
         db.audit(c, name, "login", "Admin" if is_admin else "Nutzer", ip)
+        if is_admin and oidc.current() == provider:
+            db.save(c, "oidc_confirmed", "true")
     response = RedirectResponse(pending[0]["next"], 303)
     _drop_cookie(response, config.LOGIN_COOKIE)
     _set_cookie(response, config.SESSION_COOKIE, token, lifetime)
@@ -234,9 +330,10 @@ def admin_page(request: Request):
 @app.get("/admin/api/overview")
 def admin_overview(_: dict = Depends(require_admin)):
     now = int(time.time())
+    provider = oidc.current()
     started = time.perf_counter()
     try:
-        ok = httpx.get(f"{config.OIDC_ISSUER}/.well-known/openid-configuration", timeout=5).status_code == 200
+        ok = httpx.get(f"{provider.issuer}/.well-known/openid-configuration", timeout=5).status_code == 200
     except httpx.HTTPError:
         ok = False
     latency = round((time.perf_counter() - started) * 1000)
@@ -253,8 +350,8 @@ def admin_overview(_: dict = Depends(require_admin)):
             "public_access": db.setting(c, "public_access") == "true",
             "system": {
                 "version": config.VERSION, "uptime": int(time.time() - STARTED),
-                "db_bytes": db.DB_PATH.stat().st_size, "issuer": config.OIDC_ISSUER,
-                "issuer_ok": ok, "issuer_ms": latency, "admin_group": config.ADMIN_GROUP,
+                "db_bytes": db.DB_PATH.stat().st_size, "issuer": provider.issuer,
+                "issuer_ok": ok, "issuer_ms": latency, "admin_group": provider.admin_group,
             },
         }
 
@@ -318,26 +415,41 @@ def admin_audit(_: dict = Depends(require_admin)):
 class SettingsBody(BaseModel):
     public_access: bool
     session_hours: int = Field(ge=1, le=720)
+    audit_days: int = Field(ge=1, le=3650)
 
 
 @app.get("/admin/api/settings")
 def admin_settings(_: dict = Depends(require_admin)):
     with db.connect() as c:
         return {"public_access": db.setting(c, "public_access") == "true",
-                "session_hours": int(db.setting(c, "session_hours"))}
+                "session_hours": int(db.setting(c, "session_hours")),
+                "audit_days": int(db.setting(c, "audit_days"))}
 
 
 @app.put("/admin/api/settings", dependencies=[Depends(same_origin)])
 def admin_save_settings(body: SettingsBody, request: Request, admin: dict = Depends(require_admin)):
-    values = {"public_access": str(body.public_access).lower(), "session_hours": str(body.session_hours)}
+    values = {"public_access": str(body.public_access).lower(), "session_hours": str(body.session_hours),
+              "audit_days": str(body.audit_days)}
     with db.connect() as c:
         for key, value in values.items():
             old = db.setting(c, key)
             if old != value:
-                c.execute("INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                          (key, value))
+                db.save(c, key, value)
                 db.audit(c, admin["name"], "setting_changed", f"{key}: {old} → {value}", _ip(request))
     return body
+
+
+@app.get("/admin/api/provider")
+def admin_provider(_: dict = Depends(require_admin)):
+    return provider_view()
+
+
+@app.put("/admin/api/provider", dependencies=[Depends(same_origin)])
+def admin_save_provider(body: ProviderBody, request: Request, admin: dict = Depends(require_admin)):
+    changed = save_provider(body, admin["name"], _ip(request), admin["session_id"])
+    if changed:
+        new_setup_code()
+    return {"changed": changed}
 
 
 # ---------- Seiten und Dateien ----------

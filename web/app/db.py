@@ -31,7 +31,13 @@ CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
-DEFAULTS = {"public_access": "false", "session_hours": "12"}
+DEFAULTS = {
+    "public_access": "false", "session_hours": "12", "audit_days": "90",
+    "oidc_issuer": config.OIDC_ISSUER, "oidc_client_id": config.OIDC_CLIENT_ID,
+    "oidc_client_secret": config.OIDC_CLIENT_SECRET, "admin_group": config.ADMIN_GROUP,
+    # "true", sobald sich ein Admin mit den aktuellen PocketID-Werten angemeldet hat.
+    "oidc_confirmed": "false",
+}
 
 
 @contextmanager
@@ -59,12 +65,16 @@ def cleanup() -> None:
     with connect() as c:
         c.execute("DELETE FROM sessions WHERE expires < ?", (now,))
         c.execute("DELETE FROM logins WHERE expires < ?", (now,))
-        c.execute("DELETE FROM audit WHERE ts < ?", (now - config.AUDIT_DAYS * 86400,))
+        c.execute("DELETE FROM audit WHERE ts < ?", (now - int(setting(c, "audit_days")) * 86400,))
 
 
 def setting(c: sqlite3.Connection, key: str) -> str:
     row = c.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else DEFAULTS[key]
+
+
+def save(c: sqlite3.Connection, key: str, value: str) -> None:
+    c.execute("INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
 
 
 def audit(c: sqlite3.Connection, actor: str, action: str, detail: str, ip: str) -> None:

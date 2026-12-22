@@ -14,8 +14,11 @@ React-Frontend plus Web-Container: Er liefert das Frontend aus, übernimmt die A
 ## PocketID
 
 1. Gruppe mit dem Namen `aurora_admins` anlegen und Admins zuordnen.
-2. OIDC-Client anlegen: Callback-URL `https://aurora.weise.uk/auth/callback`, Public Client aus, PKCE an, unter den erweiterten Optionen die Client-ID `aurora-data`. Das Client-Secret im Docker Manager beim Projekt `aurora` als `OIDC_CLIENT_SECRET` eintragen.
+2. OIDC-Client anlegen: Callback-URL `https://aurora.weise.uk/auth/callback`, Public Client aus, PKCE an, unter den erweiterten Optionen die Client-ID `aurora-data`.
 3. Beim Client die Gruppen erlauben, die sich anmelden dürfen.
+4. `https://aurora.weise.uk/setup` öffnen, den Einrichtungscode aus dem Container-Log eingeben und das Client-Secret eintragen.
+
+Die Einrichtung schließt sich mit der ersten Admin-Anmeldung. Danach stehen alle Werte im Admin-Panel unter „Einstellungen“. Kommt niemand mehr hinein, öffnet `SETUP_MODE=true` die Einrichtung wieder.
 
 Admin-Rechte werden bei jeder Anmeldung neu aus der Gruppe gelesen.
 

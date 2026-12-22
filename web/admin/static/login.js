@@ -1,6 +1,5 @@
 const params = new URLSearchParams(location.search);
 const messages = {
-    config: 'PocketID ist noch nicht verbunden: Es fehlt die Client-ID in den Container-Variablen.',
     provider: 'PocketID hat die Anmeldung nicht bestätigt. Versuche es noch einmal.',
     state: 'Die Anmeldung ist abgelaufen. Starte sie bitte neu.',
     denied: 'PocketID hat die Anmeldung abgelehnt oder du hast sie abgebrochen.',
@@ -15,3 +14,6 @@ if (text) {
 if (params.get('next')) {
     document.getElementById('signin').href = '/auth/login?next=' + encodeURIComponent(params.get('next'));
 }
+
+// Nur sichtbar, solange sich noch kein Admin mit den aktuellen Werten angemeldet hat.
+fetch('/setup/api/state').then(r => r.json()).then(s => { document.getElementById('setup').hidden = !s.open; });

@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from jwt.algorithms import RSAAlgorithm
 
 ISSUER = os.getenv("FAKE_ISSUER", "http://localhost:9000")
@@ -22,7 +22,7 @@ USERS = {
     "user": {"sub": "u-user", "name": "Uwe User", "email": "uwe@example.test", "groups": ["family"]},
 }
 key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-state = {"user": "admin", "tamper": None}
+state = {"user": "admin", "tamper": None, "secret": None}
 codes, tokens = {}, {}
 app = FastAPI()
 
@@ -56,6 +56,12 @@ def authorize(request: Request):
 async def token(request: Request):
     form = dict(parse_qsl((await request.body()).decode()))
     code, code_verifier, redirect_uri, client_id = (form.get(k, "") for k in ("code", "code_verifier", "redirect_uri", "client_id"))
+    if request.headers.get("authorization", "").startswith("Basic "):
+        client_id, _, secret = base64.b64decode(request.headers["authorization"][6:]).decode().partition(":")
+    else:
+        secret = None
+    if client_id not in {"aurora", "aurora-data"} or secret != state["secret"]:
+        return JSONResponse({"error": "invalid_client"}, 401)
     q = codes.pop(code, None)
     if not q or q["redirect_uri"] != redirect_uri or q["client_id"] != client_id:
         raise HTTPException(400)

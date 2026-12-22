@@ -42,10 +42,11 @@ def servers():
 
 @pytest.fixture(autouse=True)
 def clean():
-    fake_pocketid.state.update(user="admin", tamper=None)
+    fake_pocketid.state.update(user="admin", tamper=None, secret=None)
     with db.connect() as c:
         for t in ("sessions", "users", "logins", "audit", "settings"):
             c.execute(f"DELETE FROM {t}")
+        db.save(c, "oidc_client_id", "aurora")  # gilt als eingerichtet
 
 
 def client(who=None):
@@ -61,7 +62,7 @@ def test_pages_need_login_and_admin_is_never_public():
     c = client()
     assert c.get("/notebook").url.path == "/login"
     assert c.get("/admin").url.path == "/login"
-    for path in ("overview", "users", "sessions", "audit", "settings"):
+    for path in ("overview", "users", "sessions", "audit", "settings", "provider"):
         assert c.get(f"/admin/api/{path}").status_code == 401
     assert c.get("/healthz").json() == {"status": "ok"}
 
@@ -78,7 +79,7 @@ def test_normal_user_sees_frontend_but_no_admin():
     assert c.get("/sql").status_code == 200
     assert c.get("/admin").status_code == 403
     assert c.get("/admin/api/users").status_code == 403
-    assert c.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 1}).status_code == 403
+    assert c.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 1, "audit_days": 90}).status_code == 403
 
 
 def test_losing_the_group_removes_admin_on_next_login(monkeypatch):
@@ -121,11 +122,11 @@ def test_block_ends_sessions_and_prevents_login():
 
 def test_public_access_opens_pages_only():
     admin, guest = client("admin"), client()
-    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 2}).status_code == 200
+    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 2, "audit_days": 90}).status_code == 200
     assert guest.get("/notebook").url.path == "/notebook"
     assert guest.get("/admin").url.path == "/login"
     assert guest.get("/admin/api/users").status_code == 401
-    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 0}).status_code == 422
+    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 0, "audit_days": 90}).status_code == 422
 
 
 def test_end_session_and_logout():
@@ -161,17 +162,68 @@ def test_bundle_needs_login():
     assert guest.get("/ui/base.css").status_code == 200
 
 
-def test_confidential_client_sends_secret_and_pkce(monkeypatch):
-    sent = {}
-    real = main.oidc.httpx.post
+def values(**changes):
+    return {"issuer": IDP, "client_id": "aurora", "client_secret": "", "admin_group": "aurora_admins", **changes}
 
-    def spy(url, **kw):
-        sent.update(kw["data"], auth=kw["auth"])
-        kw["data"] = {**kw["data"], "client_id": "aurora"}  # der Ersatz-Provider liest nur das Formular
-        return real(url, **{**kw, "auth": None})
 
-    monkeypatch.setattr(main.config, "OIDC_CLIENT_SECRET", "geheim")
-    monkeypatch.setattr(main.oidc.httpx, "post", spy)
+def setup_headers():
+    main.new_setup_code()
+    return {**H, "X-Setup-Code": main._setup_code}
+
+
+def test_first_setup_with_private_client_then_closed():
+    fake_pocketid.state["secret"] = "geheim"
+    with db.connect() as conn:
+        conn.execute("DELETE FROM settings")
+    c, head = client(), setup_headers()
+    assert c.get("/").url.path == "/setup"  # noch nichts eingerichtet
+    assert c.get("/auth/login").url.params["error"] == "provider"
+    for bad in ({**H}, {**H, "X-Setup-Code": ""}, {**H, "X-Setup-Code": "falsch"}):
+        assert c.get("/setup/api/provider", headers=bad).status_code == 403
+        assert c.put("/setup/api/provider", headers=bad, json=values(client_secret="geheim")).status_code == 403
+    r = c.put("/setup/api/provider", headers=head, json=values(client_secret="falsch"))
+    assert r.status_code == 400 and "Secret" in r.json()["detail"]
+    assert c.put("/setup/api/provider", headers=head, json=values(client_secret="geheim")).status_code == 200
+
+    # Ein normaler Nutzer schließt die Einrichtung nicht, der erste Admin schon.
+    client("user")
+    assert c.get("/setup/api/state").json() == {"open": True}
+    admin = client("admin")
+    assert admin.get("/setup/api/state").json() == {"open": False}
+    assert c.put("/setup/api/provider", headers=head, json=values(client_secret="geheim")).status_code == 403
+    assert "geheim" not in admin.get("/admin/api/provider").text + admin.get("/admin/api/audit").text
+    assert admin.get("/admin/api/provider").json()["secret_set"] is True
+
+
+def test_admin_changes_provider():
+    user, admin = client("user"), client("admin")
+    put = lambda **kw: admin.put("/admin/api/provider", headers=H, json=values(**kw))
+    assert put().json() == {"changed": False}
+    assert user.get("/auth/me").json()["authenticated"]
+    assert user.put("/admin/api/provider", headers=H, json=values()).status_code == 403
+    for bad in ({"client_id": "unbekannt"}, {"issuer": "http://intern.test"}, {"issuer": "http://localhost:1"}, {"admin_group": " "}):
+        assert put(**bad).status_code == 400
+    assert admin.get("/admin/api/provider").json()["client_id"] == "aurora"
+
+    # Neue Gruppe: Admin bleibt drin, alle anderen melden sich neu an, die Einrichtung ist als Rettungsweg offen.
+    assert put(admin_group="family").json() == {"changed": True}
+    assert admin.get("/admin").status_code == 200
+    assert not user.get("/auth/me").json()["authenticated"]
+    assert admin.get("/setup/api/state").json() == {"open": True}
+    assert client("user").get("/admin").status_code == 200
+    assert admin.get("/setup/api/state").json() == {"open": False}
+
+
+def test_new_issuer_needs_secret_again():
+    fake_pocketid.state["secret"] = "geheim"
+    c, head = client(), setup_headers()
+    assert c.put("/setup/api/provider", headers=head, json=values(client_secret="geheim")).status_code == 200
+    r = c.put("/setup/api/provider", headers=head, json=values(issuer="https://evil.test"))
+    assert r.status_code == 400 and "neu ein" in r.json()["detail"]
+
+
+def test_setup_mode_reopens_setup(monkeypatch):
     client("admin")
-    assert sent["auth"]._auth_header == "Basic YXVyb3JhOmdlaGVpbQ=="
-    assert sent["code_verifier"] and "client_id" not in sent
+    assert client().get("/setup").url.path == "/login"
+    monkeypatch.setattr(main.config, "SETUP_MODE", True)
+    assert client().get("/setup").url.path == "/setup"

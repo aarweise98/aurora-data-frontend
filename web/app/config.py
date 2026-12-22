@@ -1,4 +1,4 @@
-"""Konfiguration ausschließlich über Umgebungsvariablen."""
+"""Startwerte aus Umgebungsvariablen. Pflicht ist nur BASE_URL."""
 import os
 from pathlib import Path
 
@@ -10,11 +10,13 @@ def _flag(name: str, default: bool) -> bool:
 
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
-OIDC_ISSUER = os.getenv("OIDC_ISSUER", "https://login.weise.uk").rstrip("/")
-OIDC_CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "").strip()
-# Optional: leer lassen, wenn der Client in PocketID als "Public Client" (PKCE) angelegt ist.
+# Startwerte. Was im Admin-Panel oder in der Einrichtung gespeichert wird, hat Vorrang (siehe db.DEFAULTS).
+OIDC_ISSUER = os.getenv("OIDC_ISSUER", "").strip().rstrip("/") or "https://login.weise.uk"
+OIDC_CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "").strip() or "aurora-data"
 OIDC_CLIENT_SECRET = os.getenv("OIDC_CLIENT_SECRET", "").strip()
-ADMIN_GROUP = os.getenv("ADMIN_GROUP", "aurora_admins").strip()
+ADMIN_GROUP = os.getenv("ADMIN_GROUP", "").strip() or "aurora_admins"
+# Notausgang, falls sich niemand mehr anmelden kann: öffnet die Einrichtung wieder.
+SETUP_MODE = _flag("SETUP_MODE", False)
 COOKIE_SECURE = _flag("COOKIE_SECURE", BASE_URL.startswith("https://"))
 DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
 # Ergebnis von "npm run build"
@@ -22,7 +24,6 @@ FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", ROOT / "dist"))
 BASE_CSS = ROOT / "assets" / "css" / "all.css"
 ADMIN_DIR = Path(os.getenv("ADMIN_DIR", ROOT / "web" / "admin"))
 VERSION = os.getenv("APP_VERSION", "dev")
-AUDIT_DAYS = 90
 
 # __Host- erzwingt Secure, Path=/ und keine Domain; geht nur über HTTPS.
 _PREFIX = "__Host-" if COOKIE_SECURE else ""

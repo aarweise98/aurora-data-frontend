@@ -65,3 +65,14 @@
     .tab-trigger { padding: 14px 12px; margin-right: 0; white-space: nowrap; }
     .notice { margin: 16px 16px 0; }
 }
+
+.admin-panel h2:first-child { margin-top: 0; }
+.hint { max-width: 560px; font-size: 13px; line-height: 1.5; color: var(--text-muted); margin-bottom: 16px; }
+.provider, #codeForm { display: grid; gap: 6px; max-width: 560px; }
+.provider label, #codeForm label { margin-top: 12px; font-size: 13px; font-weight: 600; }
+.provider input, #codeForm input { width: 100%; padding: 10px 12px; font-size: 14px; color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.provider input[readonly] { color: var(--text-muted); }
+.provider .btn { justify-self: start; margin-top: 20px; }
+.setup-page { overflow: auto; }
+.setup-page .login-card { max-width: 460px; margin: auto; }
+.login-card a:not(.btn) { color: var(--accent-blue); }
