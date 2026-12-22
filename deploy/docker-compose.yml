@@ -25,8 +25,14 @@ services:
       - traefik.http.middlewares.aurora-headers.headers.referrerPolicy=same-origin
       - traefik.http.routers.aurora.middlewares=aurora-headers
 
-  # Später: Java-Backend als eigener Service "api", Router-Regel
-  # Host(`${DOMAIN}`) && PathPrefix(`/api`). Der Web-Container belegt /api nicht.
+  # Java-Backend mit eingebetteter DuckDB. Kein Port und kein Traefik-Label: nur "web" erreicht es.
+  api:
+    image: ${API_IMAGE:-ghcr.io/aarweise98/aurora-data-backend:latest}
+    restart: unless-stopped
+    mem_limit: 1g
+    volumes:
+      - aurora-db:/data
 
 volumes:
   aurora-data:
+  aurora-db:

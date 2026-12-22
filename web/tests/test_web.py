@@ -21,10 +21,11 @@ def _port() -> int:
         return s.getsockname()[1]
 
 
-IDP, WEB = (f"http://localhost:{_port()}" for _ in range(2))
-os.environ.update(FAKE_ISSUER=IDP, OIDC_ISSUER=IDP, BASE_URL=WEB, OIDC_CLIENT_ID="aurora", OIDC_CLIENT_SECRET="",
+IDP, WEB, API = (f"http://localhost:{_port()}" for _ in range(3))
+os.environ.update(API_URL=API, FAKE_ISSUER=IDP, OIDC_ISSUER=IDP, BASE_URL=WEB, OIDC_CLIENT_ID="aurora", OIDC_CLIENT_SECRET="",
                   ADMIN_GROUP="aurora_admins", DATA_DIR=tempfile.mkdtemp())
 
+import fake_backend  # noqa: E402
 import fake_pocketid  # noqa: E402
 from app import db, main  # noqa: E402
 
@@ -33,7 +34,7 @@ H = {"X-Aurora-Request": "1"}
 
 @pytest.fixture(scope="session", autouse=True)
 def servers():
-    for app, url in ((fake_pocketid.app, IDP), (main.app, WEB)):
+    for app, url in ((fake_pocketid.app, IDP), (fake_backend.app, API), (main.app, WEB)):
         server = uvicorn.Server(uvicorn.Config(app, host="localhost", port=int(url.rsplit(":", 1)[1]), log_level="error"))
         threading.Thread(target=server.run, daemon=True).start()
         while not server.started:
@@ -260,3 +261,28 @@ def test_old_database_gets_new_column():
         c.execute("ALTER TABLE sessions DROP COLUMN id_token")
     db.init()
     assert client("user").get("/auth/me").json()["authenticated"]
+
+
+def test_backend_gets_the_real_user_only():
+    guest, user, admin = client(), client("user"), client("admin")
+    assert guest.get("/api/sql/tables").status_code == 401
+    forged = {**H, "X-Aurora-User": "u-admin", "X-Aurora-Admin": "true"}
+    r = user.post("/api/sql/query", headers=forged, json={"id": "1", "sql": "SELECT 1"}).json()
+    assert (r["user"], r["admin"], r["path"], r["cookie"]) == ("u-user", "false", "api/sql/query", None)
+    assert '"SELECT 1"' in r["body"]
+    assert admin.get("/api/sql/tables").json()["admin"] == "true"
+    assert admin.post("/api/sql/query", json={}).status_code == 403  # ohne CSRF-Header
+    assert admin.delete("/api/sql/query/abc", headers=H).json()["method"] == "DELETE"
+
+
+def test_public_access_does_not_open_the_backend():
+    admin = client("admin")
+    body = {**admin.get("/admin/api/settings").json(), "public_access": True}
+    assert admin.put("/admin/api/settings", headers=H, json=body).status_code == 200
+    assert client().get("/api/sql/tables").status_code == 401
+
+
+def test_backend_down(monkeypatch):
+    monkeypatch.setattr(main.config, "API_URL", "http://localhost:1")
+    r = client("admin").get("/api/sql/info")
+    assert r.status_code == 502 and "SQL-Backend" in r.json()["detail"]

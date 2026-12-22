@@ -1,7 +1,7 @@
 # aurora-data
 Aurora Data Platform
 
-React-Frontend plus Web-Container: Er liefert das Frontend aus, übernimmt die Anmeldung über PocketID und enthält das Admin-Panel unter `/admin`. Der Pfad `/api` bleibt frei für das Java-Backend.
+React-Frontend plus Web-Container: Er liefert das Frontend aus, übernimmt die Anmeldung über PocketID und enthält das Admin-Panel unter `/admin`. Unter `/api/sql` reicht er Abfragen an das Java-Backend weiter, das als zweiter Container läuft (Repo `aurora-data-backend`, Ordner `aurora-query`).
 
 | Ordner | Inhalt |
 | --- | --- |

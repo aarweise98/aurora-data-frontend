@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import '../../../assets/css/admin.css'
 import { useSession } from '../../context/SessionContext'
+import { loadInfo } from '../sql/api'
 import { api, browser, date, duration } from './api'
 import { Connections, Groups, License } from './DemoSections'
 import Settings from './Settings'
@@ -44,6 +45,10 @@ function Table({ headers, empty, children }) {
 
 function Overview({ notify }) {
   const [d] = useData('overview', notify)
+  const [engine, setEngine] = useState('Wird geprüft')
+  useEffect(() => {
+    loadInfo().then(i => setEngine(`${i.engine} ${i.version.replace(/^v/, '')}`)).catch(e => setEngine(e.message))
+  }, [])
   if (!d) return null
   const s = d.system
   const stats = [
@@ -57,6 +62,7 @@ function Overview({ notify }) {
       ? <span className="badge badge-green">Erreichbar, {s.issuer_ms} ms</span>
       : <span className="badge badge-red">Nicht erreichbar</span>],
     ['Adresse', s.issuer],
+    ['Java-Backend', engine],
     ['Admin-Gruppe', s.admin_group],
     ['Frontend', d.public_access ? 'Öffentlich' : 'Nur mit Anmeldung'],
     ['Gesperrte Nutzer', d.blocked],

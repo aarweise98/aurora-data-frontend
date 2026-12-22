@@ -22,6 +22,8 @@ DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
 # Ergebnis von "npm run build"
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", ROOT / "dist"))
 SHARED_DIR = ROOT / "assets"  # Styles und Schrift, auch für Login und Admin-Panel
+# Java-Backend im selben Compose-Projekt, von außen nicht erreichbar
+API_URL = os.getenv("API_URL", "http://api:8080").rstrip("/")
 ADMIN_DIR = Path(os.getenv("ADMIN_DIR", ROOT / "web" / "admin"))
 VERSION = os.getenv("APP_VERSION", "dev")
 
