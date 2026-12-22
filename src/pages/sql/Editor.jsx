@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { closeCompletion } from '@codemirror/autocomplete'
 import { toggleLineComment } from '@codemirror/commands'
 import { PostgreSQL, sql, SQLDialect } from '@codemirror/lang-sql'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -65,20 +66,21 @@ function language(catalogs) {
 }
 
 /** SQL-Eingabe. Der Text lebt im Editor, die Seite greift über die ref darauf zu. */
-export default forwardRef(function Editor({ initial, catalogs, onChange, onRun }, ref) {
+export default forwardRef(function Editor({ initial, catalogs, onChange, onRun, onSave }, ref) {
   const host = useRef(null)
   const view = useRef(null)
   const lang = useRef(new Compartment())
   const handlers = useRef({})
-  handlers.current = { onChange, onRun }
+  handlers.current = { onChange, onRun, onSave }
 
   useEffect(() => {
-    const run = () => { handlers.current.onRun(); return true }
+    const run = () => { closeCompletion(view.current); handlers.current.onRun(); return true }
+    const save = () => { handlers.current.onSave(); return true }
     view.current = new EditorView({
       parent: host.current,
       doc: initial,
       extensions: [
-        Prec.highest(keymap.of([{ key: 'Mod-Enter', run }])),
+        Prec.highest(keymap.of([{ key: 'Mod-Enter', run }, { key: 'Mod-s', run: save, preventDefault: true }])),
         basicSetup,
         lang.current.of(language([])),
         syntaxHighlighting(colors),

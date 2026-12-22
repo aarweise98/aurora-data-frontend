@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -275,6 +276,17 @@ def test_backend_gets_the_real_user_only():
     assert admin.delete("/api/sql/query/abc", headers=H).json()["method"] == "DELETE"
 
 
+def test_files_reach_the_backend_with_the_name():
+    guest, admin = client(), client("admin")
+    assert guest.get("/api/files").status_code == guest.get("/api/files/1").status_code == 401
+    assert guest.patch("/api/files/1", headers=H, json={}).status_code == 401
+    r = admin.post("/api/files", headers=H, json={"name": "q"}).json()
+    assert (r["path"], unquote(r["name"])) == ("api/files", admin.get("/auth/me").json()["name"])
+    assert r["name"].isascii()
+    assert admin.patch("/api/files/1", headers=H, json={}).json()["method"] == "PATCH"
+    assert admin.patch("/api/files/1", json={}).status_code == 403  # ohne CSRF-Header
+
+
 def test_public_access_does_not_open_the_backend():
     admin = client("admin")
     body = {**admin.get("/admin/api/settings").json(), "public_access": True}
@@ -285,4 +297,4 @@ def test_public_access_does_not_open_the_backend():
 def test_backend_down(monkeypatch):
     monkeypatch.setattr(main.config, "API_URL", "http://localhost:1")
     r = client("admin").get("/api/sql/info")
-    assert r.status_code == 502 and "SQL-Backend" in r.json()["detail"]
+    assert r.status_code == 502 and "Backend" in r.json()["detail"]

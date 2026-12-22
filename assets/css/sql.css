@@ -24,12 +24,15 @@
 .db-columns dd { color: var(--text-muted); text-align: right; }
 .db-example { margin: 14px 8px 0; }
 
+.sql-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 14px; color: var(--text-muted); }
+.sql-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sql-title a { color: inherit; white-space: nowrap; }
+.sql-title span { white-space: nowrap; }
 .sql-engine { display: flex; align-items: baseline; gap: 12px; font-size: 14px; font-weight: 560; }
 .sql-engine > span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #1f9d6c; }
 .sql-engine > .off::before { background: var(--error-color); }
 .sql-engine small { font-size: 13px; font-weight: 450; color: var(--text-muted); }
 
-.explorer-canvas .ribbon-item:disabled { opacity: 0.4; cursor: default; }
 .sql-code { height: 300px; min-height: 140px; max-height: 75vh; resize: vertical; overflow: hidden; background: #0d1117; }
 /* all.css setzt Schrift und Farbübergänge auf jedes Element, beides stört in einem Code-Editor. */
 .sql-code * { font-family: inherit; transition: none; }

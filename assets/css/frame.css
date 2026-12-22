@@ -162,3 +162,25 @@ a.dash-row:hover { background: var(--bg-card-hover); }
 /* ---- Hinweis auf neue Version ---- */
 .update-notice { position: fixed; right: 20px; bottom: 20px; z-index: 1200; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 18px; border-radius: 12px; background: var(--night-2); color: #ffffff; font-size: 14.5px; box-shadow: 0 12px 32px rgba(6, 18, 27, 0.35); }
 .update-notice button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--signal); color: var(--night); font-size: 14px; font-weight: 650; cursor: pointer; }
+
+/* ---- Ribbon: Aufklappmenüs dürfen über die Leiste hinausragen ---- */
+body:not([data-classic]) .ribbon-bar { height: auto; min-height: 88px; flex-wrap: wrap; overflow: visible; }
+body:not([data-classic]) .ribbon-item:disabled { opacity: 0.4; cursor: default; }
+body:not([data-classic]) .ribbon-item:disabled:hover { background: none; }
+
+/* ---- Dialog ---- */
+.aurora-dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 0; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-panel); color: var(--text-main); box-shadow: 0 24px 64px rgba(6, 18, 27, 0.35); }
+.aurora-dialog::backdrop { background: rgba(6, 18, 27, 0.5); }
+.aurora-dialog form { display: grid; gap: 16px; padding: 24px; }
+.aurora-dialog h2 { font-size: 19px; font-weight: 680; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.aurora-dialog p { font-size: 15px; line-height: 1.5; color: var(--text-muted); }
+.aurora-dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 560; }
+.aurora-dialog :is(input, select) { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--bg-canvas); color: var(--text-main); font-size: 15px; }
+.aurora-dialog :is(input, select, button):focus-visible { outline: 3px solid var(--signal); outline-offset: 1px; }
+.aurora-dialog .aurora-dialog-error { color: var(--error-color); }
+.aurora-dialog footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+body:not([data-classic]) .aurora-dialog .danger { background: var(--error-color); color: #ffffff; }
+
+/* ---- Dateisymbole ---- */
+.file-icon { width: 20px; height: 20px; flex-shrink: 0; fill: var(--accent-blue); }
+.file-icon.folder { fill: var(--folder-color, #ffca28); }

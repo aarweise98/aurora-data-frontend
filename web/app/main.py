@@ -1,6 +1,6 @@
 """Aurora Web: liefert das React-Frontend aus, meldet über PocketID an, stellt das Admin-Panel bereit.
 
-Unter /api/sql reicht er angemeldete Anfragen an das Java-Backend im zweiten Container weiter.
+Unter /api/sql und /api/files reicht er angemeldete Anfragen an das Java-Backend im zweiten Container weiter.
 """
 import hashlib
 import html
@@ -473,15 +473,21 @@ def admin_save_provider(body: ProviderBody, request: Request, admin: dict = Depe
 
 # ---------- Java-Backend ----------
 
-@app.api_route("/api/sql/{path:path}", methods=["GET", "POST", "DELETE"])
+METHODS = ["GET", "POST", "PATCH", "DELETE"]
+
+
+@app.api_route("/api/sql/{path:path}", methods=METHODS)
+@app.api_route("/api/files/{path:path}", methods=METHODS)
+@app.api_route("/api/files", methods=METHODS)
 async def backend(request: Request):
-    """Prüft Anmeldung und Herkunft und nennt dem Backend den Nutzer. Gäste dürfen nie SQL ausführen."""
+    """Prüft Anmeldung und Herkunft und nennt dem Backend den Nutzer. Gäste kommen nie durch."""
     user = current_user(request)
     if not user:
         raise HTTPException(401, "Nicht angemeldet")
     if request.method != "GET":
         same_origin(request)
     headers = {"X-Aurora-User": user["sub"], "X-Aurora-Admin": "true" if user["is_admin"] else "false",
+               "X-Aurora-Name": quote(user["name"], safe=""),
                "Content-Type": "application/json"}
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5)) as client:
@@ -489,7 +495,7 @@ async def backend(request: Request):
                                      content=await request.body(), headers=headers)
     except httpx.HTTPError as exc:
         log.error("Java-Backend nicht erreichbar: %s", type(exc).__name__)
-        raise HTTPException(502, "Das SQL-Backend ist gerade nicht erreichbar.") from exc
+        raise HTTPException(502, "Das Backend ist gerade nicht erreichbar.") from exc
     return Response(r.content, r.status_code, media_type=r.headers.get("content-type"))
 
 

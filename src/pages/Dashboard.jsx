@@ -1,24 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import FileIcon from '../components/FileIcon'
 import { useSession } from '../context/SessionContext'
 import { CLUSTERS } from '../data/clusters'
+import { formatDate, listFiles, SPACES } from '../lib/files'
 import { INITIAL_CONNECTIONS, INITIAL_NODES } from './DataPipeline'
-import { PERSONAL_FS, SHARED_FS } from './FileBrowser'
 
 function greeting() {
   const hour = new Date().getHours()
   return hour < 5 ? 'Gute Nacht' : hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
 }
-
-const flatten = items => items.flatMap(i => (i.children ? flatten(i.children) : [i]))
-const NOTEBOOKS = flatten([...SHARED_FS, ...PERSONAL_FS]).filter(f => f.type.startsWith('notebook'))
-
-const AGE = ['Gerade', 'Heute', 'Gestern', 'Vor 1 Woche']
-const age = file => {
-  const i = AGE.findIndex(a => file.modified.startsWith(a))
-  return i < 0 ? AGE.length : i
-}
-const RECENT = [...NOTEBOOKS].sort((a, b) => age(a) - age(b)).slice(0, 5)
 
 const online = CLUSTERS.filter(c => c.status === 'online')
 const nodes = online.reduce((sum, c) => sum + c.workerNodes, 0)
@@ -99,6 +90,13 @@ function AccessCard() {
 
 export default function Dashboard() {
   const user = useSession()
+  const [queries, setQueries] = useState(null)
+
+  useEffect(() => {
+    if (!user.authenticated) return
+    listFiles().then(all => setQueries(all.filter(f => f.type === 'sql').sort((a, b) => b.modified - a.modified))).catch(() => {})
+  }, [user.authenticated])
+
   const firstName = user.authenticated ? user.name.trim().split(/\s+/)[0] : null
 
   return (
@@ -121,7 +119,7 @@ export default function Dashboard() {
         </section>
 
         <div className="dash-kpis">
-          <div className="dash-kpi"><b>{NOTEBOOKS.length}</b><span>Notebooks</span></div>
+          <div className="dash-kpi"><b>{queries ? queries.length : '–'}</b><span>Gespeicherte Abfragen</span></div>
           <div className="dash-kpi"><b>{online.length}</b><span>Cluster online</span></div>
           <div className="dash-kpi"><b>{nodes}</b><span>Worker-Nodes</span></div>
           <div className="dash-kpi"><b>{memory} GB</b><span>Arbeitsspeicher</span></div>
@@ -134,15 +132,16 @@ export default function Dashboard() {
               <Link to="/files">Alle Dateien</Link>
             </div>
             <ul className="dash-list">
-              {RECENT.map(f => (
+              {queries?.length === 0 && <li className="dash-row"><span className="main"><small>Speichere eine Abfrage im SQL-Editor, dann findest du sie hier wieder.</small></span></li>}
+              {queries?.slice(0, 5).map(f => (
                 <li key={f.id}>
-                  <Link className="dash-row" to="/notebook">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" /></svg>
+                  <Link className="dash-row" to={`/sql?datei=${f.id}`}>
+                    <FileIcon type={f.type} />
                     <span className="main">
                       <strong>{f.name}</strong>
-                      <small>{f.type === 'notebook-sql' ? 'SQL' : 'Python'}, {f.creator}</small>
+                      <small>{SPACES[f.space]}, {f.creator}</small>
                     </span>
-                    <span className="side">{f.modified}</span>
+                    <span className="side">{formatDate(f.modified)}</span>
                   </Link>
                 </li>
               ))}
@@ -168,7 +167,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <p className="dash-note">Pipeline, Dateien und Cluster zeigen Demo-Daten, bis das Backend angebunden ist.</p>
+        <p className="dash-note">Pipeline und Cluster zeigen Demo-Daten, bis das Backend angebunden ist.</p>
       </div>
     </main>
   )
