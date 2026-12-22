@@ -29,7 +29,7 @@ ASSETS = {p.name for p in (config.FRONTEND_DIR / "assets").glob("*")}
 STRICT_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
               "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 # Das React-Frontend setzt Inline-Styles, aber keine Inline-Skripte.
-PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+PAGE_CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
             "script-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
             "form-action 'self'")
 
@@ -473,7 +473,8 @@ def admin_save_provider(body: ProviderBody, request: Request, admin: dict = Depe
 
 # ---------- Java-Backend ----------
 
-METHODS = ["GET", "POST", "PATCH", "DELETE"]
+METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+MAX_BODY = 51 * 1024 * 1024
 
 
 @app.api_route("/api/sql/{path:path}", methods=METHODS)
@@ -489,14 +490,22 @@ async def backend(request: Request):
     headers = {"X-Aurora-User": user["sub"], "X-Aurora-Admin": "true" if user["is_admin"] else "false",
                "X-Aurora-Name": quote(user["name"], safe=""),
                "Content-Type": "application/json"}
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY:
+            raise HTTPException(413, "Die Datei ist größer als 50 MB.")
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5)) as client:
             r = await client.request(request.method, config.API_URL + request.url.path,
-                                     content=await request.body(), headers=headers)
+                                     content=bytes(body), headers=headers)
     except httpx.HTTPError as exc:
         log.error("Java-Backend nicht erreichbar: %s", type(exc).__name__)
         raise HTTPException(502, "Das Backend ist gerade nicht erreichbar.") from exc
-    return Response(r.content, r.status_code, media_type=r.headers.get("content-type"))
+    kind = r.headers.get("content-type", "")
+    # Hochgeladene Dateien nie als Seite öffnen, sie könnten Skripte enthalten.
+    extra = {} if kind.startswith("application/json") else {"Content-Disposition": "attachment"}
+    return Response(r.content, r.status_code, headers=extra, media_type=kind or None)
 
 
 # ---------- Seiten und Dateien ----------

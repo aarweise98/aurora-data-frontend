@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import FileIcon from '../components/FileIcon'
 import { useSession } from '../context/SessionContext'
 import { CLUSTERS } from '../data/clusters'
-import { formatDate, listFiles, SPACES } from '../lib/files'
+import { DOCUMENTS, formatDate, listFiles, SPACES, typeLabel } from '../lib/files'
 import { INITIAL_CONNECTIONS, INITIAL_NODES } from './DataPipeline'
 
 function greeting() {
@@ -90,11 +90,11 @@ function AccessCard() {
 
 export default function Dashboard() {
   const user = useSession()
-  const [queries, setQueries] = useState(null)
+  const [recent, setRecent] = useState(null)
 
   useEffect(() => {
     if (!user.authenticated) return
-    listFiles().then(all => setQueries(all.filter(f => f.type === 'sql').sort((a, b) => b.modified - a.modified))).catch(() => {})
+    listFiles().then(all => setRecent(all.filter(f => f.type in DOCUMENTS).sort((a, b) => b.modified - a.modified))).catch(() => {})
   }, [user.authenticated])
 
   const firstName = user.authenticated ? user.name.trim().split(/\s+/)[0] : null
@@ -119,7 +119,7 @@ export default function Dashboard() {
         </section>
 
         <div className="dash-kpis">
-          <div className="dash-kpi"><b>{queries ? queries.length : '–'}</b><span>Gespeicherte Abfragen</span></div>
+          <div className="dash-kpi"><b>{recent ? recent.length : '–'}</b><span>Gespeicherte Dokumente</span></div>
           <div className="dash-kpi"><b>{online.length}</b><span>Cluster online</span></div>
           <div className="dash-kpi"><b>{nodes}</b><span>Worker-Nodes</span></div>
           <div className="dash-kpi"><b>{memory} GB</b><span>Arbeitsspeicher</span></div>
@@ -132,14 +132,14 @@ export default function Dashboard() {
               <Link to="/files">Alle Dateien</Link>
             </div>
             <ul className="dash-list">
-              {queries?.length === 0 && <li className="dash-row"><span className="main"><small>Speichere eine Abfrage im SQL-Editor, dann findest du sie hier wieder.</small></span></li>}
-              {queries?.slice(0, 5).map(f => (
+              {recent?.length === 0 && <li className="dash-row"><span className="main"><small>Gespeicherte Abfragen, Notebooks und Pipelines findest du hier wieder.</small></span></li>}
+              {recent?.slice(0, 5).map(f => (
                 <li key={f.id}>
-                  <Link className="dash-row" to={`/sql?datei=${f.id}`}>
+                  <Link className="dash-row" to={`${DOCUMENTS[f.type].route}?datei=${f.id}`}>
                     <FileIcon type={f.type} />
                     <span className="main">
                       <strong>{f.name}</strong>
-                      <small>{SPACES[f.space]}, {f.creator}</small>
+                      <small>{typeLabel(f)}, {SPACES[f.space]}</small>
                     </span>
                     <span className="side">{formatDate(f.modified)}</span>
                   </Link>

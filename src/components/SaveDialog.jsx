@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import Dialog from '../../components/Dialog'
-import { createFile, freeName, inPlace, listFiles, mayWrite, SPACES } from '../../lib/files'
+import { useSession } from '../context/SessionContext'
+import { createFile, DOCUMENTS, freeName, inPlace, listFiles, mayWrite, SPACES } from '../lib/files'
+import Dialog from './Dialog'
 
 /* Alle Orte zum Speichern als eingerückte Liste. */
 function places(files, user) {
@@ -10,8 +11,9 @@ function places(files, user) {
     .flatMap(space => [{ space, parent: null, label: SPACES[space] }, ...walk(space, null, 1)])
 }
 
-export default function SaveDialog({ user, file, content, onSaved, onClose }) {
-  const [name, setName] = useState(file?.name || '')
+export default function SaveDialog({ type, file, name: suggestion, content, onSaved, onClose }) {
+  const user = useSession()
+  const [name, setName] = useState(file?.name || suggestion || '')
   const [files, setFiles] = useState([])
   const [target, setTarget] = useState(0)
   const [error, setError] = useState('')
@@ -32,11 +34,11 @@ export default function SaveDialog({ user, file, content, onSaved, onClose }) {
 
   function save() {
     const { space, parent } = options[target]
-    createFile({ space, parent }, 'sql', name, content).then(onSaved).catch(e => setError(e.message))
+    createFile({ space, parent }, type, name, content).then(onSaved).catch(e => setError(e.message))
   }
 
   return (
-    <Dialog title="Abfrage speichern" confirm="Speichern" error={error} onConfirm={save} onClose={onClose}>
+    <Dialog title={`${DOCUMENTS[type].label} speichern`} confirm="Speichern" error={error} onConfirm={save} onClose={onClose}>
       <label>Name<input value={name} maxLength={120} autoFocus onChange={e => setName(e.target.value)} /></label>
       <label>Ort
         <select value={target} onChange={e => setTarget(Number(e.target.value))}>

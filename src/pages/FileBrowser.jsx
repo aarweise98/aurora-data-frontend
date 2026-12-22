@@ -5,13 +5,17 @@ import Dialog from '../components/Dialog'
 import FileIcon from '../components/FileIcon'
 import { Action, Icon, Section } from '../components/Ribbon'
 import { useSession } from '../context/SessionContext'
+import { useToast } from '../context/ToastContext'
+import { drafts } from '../lib/drafts'
 import {
-  createFile, deleteFile, drafts, folderPath, formatDate, formatSize, freeName, inPlace,
-  listFiles, mayWrite, readFile, SPACES, updateFile,
+  createFile, deleteFile, DOCUMENTS, downloadFile, folderPath, formatDate, formatSize, freeName, importFile, inPlace,
+  listFiles, mayWrite, readFile, SPACES, storeFile, typeLabel, updateFile,
 } from '../lib/files'
+import Preview from './explorer/Preview'
+import { runQuery } from './sql/api'
+import { summary } from './sql/panels'
 import { download } from './sql/export'
 
-const TYPES = { folder: 'Ordner', sql: 'SQL-Abfrage' }
 // Auf Touchgeräten gibt es keinen Doppelklick, dort öffnet ein Tipp auf den Namen.
 const touch = window.matchMedia('(pointer: coarse)').matches
 const COLUMNS = [['name', 'Name'], ['type', 'Typ'], ['creator', 'Erstellt von'], ['modified', 'Geändert'], ['size', 'Größe']]
@@ -31,7 +35,7 @@ function sorted(items, { by, down }) {
   const text = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true })
   return [...items].sort((a, b) => {
     if (a.type !== b.type) return a.type === 'folder' ? -1 : 1
-    const order = typeof a[by] === 'number' ? a[by] - b[by] : text(a[by], b[by])
+    const order = by === 'type' ? text(typeLabel(a), typeLabel(b)) : typeof a[by] === 'number' ? a[by] - b[by] : text(a[by], b[by])
     return (down ? -order : order) || text(a.name, b.name)
   })
 }
@@ -59,6 +63,7 @@ function NameField({ value, onDone }) {
 export default function FileBrowser() {
   const user = useSession()
   const navigate = useNavigate()
+  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [files, setFiles] = useState(null)
   const [error, setError] = useState('')
@@ -72,6 +77,8 @@ export default function FileBrowser() {
   const [view, setView] = useStored('aurora-files-view', 'list')
   const [sort, setSort] = useStored('aurora-files-sort', { by: 'name', down: false })
   const [pins, setPins] = useStored('aurora-files-pins', [])
+  const [ribbonTab, setRibbonTab] = useState('start')
+  const [preview, setPreview] = useState(null)
   const upload = useRef(null)
 
   const load = useCallback(() => listFiles().then(setFiles).catch(e => { setFiles(f => f || []); setError(e.message) }), [])
@@ -98,7 +105,11 @@ export default function FileBrowser() {
     setSelectedId(null)
     setParams(to.parent ? { ordner: to.parent } : { ort: to.space })
   }
-  const open = item => (item.type === 'folder' ? go({ parent: item.id }) : navigate(`/sql?datei=${item.id}`))
+  function open(item) {
+    if (item.type === 'folder') go({ parent: item.id })
+    else if (item.type === 'file') setPreview(item)
+    else navigate(`${DOCUMENTS[item.type].route}?datei=${item.id}`)
+  }
 
   // Führt eine Änderung aus und lädt danach neu, auch wenn sie nur zum Teil geklappt hat.
   async function change(action) {
@@ -121,15 +132,16 @@ export default function FileBrowser() {
       if (name !== all.find(f => f.id === id)?.name) await change(() => updateFile(id, { name }))
       return
     }
-    const created = await change(() => createFile(place, type, name))
+    const created = await change(() => createFile(place, type, name, DOCUMENTS[type]?.empty))
     if (!created) return
-    if (type === 'sql') open(created)
-    else setSelectedId(created.id)
+    if (type === 'folder') setSelectedId(created.id)
+    else open(created)
   }
 
   const move = (id, to) => change(() => updateFile(id, { place: to }))
 
   async function copyInto(item, to, name) {
+    if (item.type === 'file') return storeFile(to, name, await downloadFile(item.id))
     const source = item.type === 'folder' ? null : await readFile(item.id)
     const copy = await createFile(to, item.type, name, source?.content)
     for (const child of all.filter(f => f.parent === item.id)) {
@@ -151,24 +163,36 @@ export default function FileBrowser() {
     const item = deleting
     setDeleting(null)
     if (await change(() => deleteFile(item.id))) {
-      drafts.set(item.id, null)
+      drafts.set(item.type, item.id, null)
       setPins(pins.filter(p => p !== item.id))
     }
   }
 
-  async function uploadFiles(e) {
-    const chosen = [...e.target.files]
-    e.target.value = ''
+  async function uploadFiles(chosen) {
     await change(async () => {
       let known = all
       for (const file of chosen) {
-        const created = await createFile(place, 'sql', freeName(known, place, file.name.replace(/\.sql$/i, '')), await file.text())
-        known = [...known, created]
+        known = [...known, await importFile(known, place, file)]
       }
     })
   }
 
-  const save = item => change(async () => download(`${item.name}.sql`, 'text/plain', (await readFile(item.id)).content))
+  const save = item => change(async () => (item.type === 'file'
+    ? download(item.name, 'application/octet-stream', await downloadFile(item.id))
+    : download(item.name + DOCUMENTS[item.type].extension, 'text/plain', (await readFile(item.id)).content)))
+
+  async function run(item) {
+    const link = { to: `/sql?datei=${item.id}`, label: 'Im Editor öffnen' }
+    toast({ id: item.id, state: 'running', text: `„${item.name}“ läuft …` })
+    try {
+      const { content } = await readFile(item.id)
+      const result = await runQuery(crypto.randomUUID(), content)
+      toast({ id: item.id, state: 'ok', text: `„${item.name}“ hat funktioniert`, detail: summary(result), link })
+    } catch (e) {
+      toast({ id: item.id, state: 'failed', text: `„${item.name}“ ist fehlgeschlagen`, detail: e.message, link })
+    }
+  }
+
   const togglePin = item => setPins(pins.includes(item.id) ? pins.filter(p => p !== item.id) : [...pins, item.id])
   const sortBy = by => setSort({ by, down: sort.by === by && !sort.down })
   const create = type => { setNewOpen(false); setMenu(null); setEditing({ type }) }
@@ -178,7 +202,7 @@ export default function FileBrowser() {
     e.stopPropagation()
     setSelectedId(item?.id || null)
     setNewOpen(false)
-    setMenu({ x: Math.min(e.clientX, window.innerWidth - 250), y: Math.min(e.clientY, window.innerHeight - (item ? 330 : 130)), item })
+    setMenu({ x: Math.min(e.clientX, window.innerWidth - 250), y: Math.min(e.clientY, window.innerHeight - (item ? 360 : 230)), item })
   }
 
   // Ziehen auf einen Ordner oder in den Pfad verschiebt
@@ -195,14 +219,18 @@ export default function FileBrowser() {
     else if ((e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) && writable) setDeleting(item)
   }
 
+  const creatable = ['folder', 'sql', 'notebook', 'pipeline'].map(type => (
+    <button key={type} className="neu-dropdown-item" onClick={() => create(type)}><FileIcon type={type} />{typeLabel({ type })}</button>
+  ))
   const pinned = pins.map(id => all.find(f => f.id === id)).filter(Boolean)
   const inside = deleting?.type === 'folder' && all.some(f => f.parent === deleting.id)
   const actions = item => [
     ['Öffnen', () => open(item)],
+    item.type === 'sql' && ['Ausführen', () => run(item)],
     null,
     writable && ['Ausschneiden', () => setClipboard({ id: item.id, cut: true })],
     ['Kopieren', () => setClipboard({ id: item.id })],
-    item.type === 'sql' && ['Herunterladen', () => save(item)],
+    item.type !== 'folder' && ['Herunterladen', () => save(item)],
     null,
     writable && ['Umbenennen', () => setEditing({ id: item.id })],
     [pins.includes(item.id) ? 'Lösen' : 'Anheften', () => togglePin(item)],
@@ -228,18 +256,25 @@ export default function FileBrowser() {
         ))}
       </aside>
 
-      <main className="explorer-canvas">
+      <main className="explorer-canvas file-explorer">
+        <header className="workspace-header sql-workspace"><h1 className="editor-title">Explorer</h1></header>
+        <div className="ribbon-tab-bar">
+          {[['start', 'Start'], ['ansicht', 'Ansicht']].map(([id, label]) => (
+            <button key={id} className={`ribbon-tab${ribbonTab === id ? ' active' : ''}`} onClick={() => setRibbonTab(id)}>{label}</button>
+          ))}
+        </div>
         <div className="ribbon-bar">
+          {ribbonTab === 'start' && (<>
           <Section label="Erstellen">
             <div className="toolbar-btn-wrapper">
-              <Action name="Neu" disabled={!writable} aria-expanded={newOpen} onClick={e => { e.stopPropagation(); setMenu(null); setNewOpen(!newOpen) }} />
+              <Action name="Neu" menu className="ribbon-item--primary" disabled={!writable} aria-expanded={newOpen} onClick={e => { e.stopPropagation(); setMenu(null); setNewOpen(!newOpen) }} />
               {newOpen && (
                 <div className="neu-dropdown">
-                  <button className="neu-dropdown-item" onClick={() => create('sql')}><FileIcon type="sql" />SQL-Abfrage</button>
-                  <button className="neu-dropdown-item" onClick={() => create('folder')}><FileIcon type="folder" />Ordner</button>
+                  {creatable}
                 </div>
               )}
             </div>
+            <Action name="Neuer Ordner" disabled={!writable} onClick={() => create('folder')} />
           </Section>
           <div className="ribbon-sep" />
           <Section label="Zwischenablage">
@@ -255,14 +290,22 @@ export default function FileBrowser() {
           </Section>
           <div className="ribbon-sep" />
           <Section label="Dateien">
-            <Action name="Hochladen" title="SQL-Dateien hochladen" disabled={!writable} onClick={() => upload.current.click()} />
-            <Action name="Herunterladen" disabled={selected?.type !== 'sql'} onClick={() => save(selected)} />
+            <Action name="Hochladen" title="Dateien vom Rechner hochladen" disabled={!writable} onClick={() => upload.current.click()} />
+            <Action name="Herunterladen" disabled={!selected || selected.type === 'folder'} onClick={() => save(selected)} />
           </Section>
-          <div className="ribbon-sep" />
-          <Section label="Ansicht">
-            <Action name="Liste" active={view === 'list'} onClick={() => setView('list')} />
-            <Action name="Kacheln" active={view === 'grid'} onClick={() => setView('grid')} />
-          </Section>
+          </>)}
+          {ribbonTab === 'ansicht' && (<>
+            <Section label="Layout">
+              <Action name="Liste" active={view === 'list'} onClick={() => setView('list')} />
+              <Action name="Kacheln" active={view === 'grid'} onClick={() => setView('grid')} />
+            </Section>
+            <div className="ribbon-sep" />
+            <Section label="Sortieren nach">
+              {COLUMNS.map(([by, label]) => (
+                <Action key={by} name={sort.by === by ? `${label} ${sort.down ? '↓' : '↑'}` : label} icon="Sortieren" active={sort.by === by} onClick={() => sortBy(by)} />
+              ))}
+            </Section>
+          </>)}
         </div>
 
         <nav className="address-bar" aria-label="Pfad">
@@ -278,7 +321,11 @@ export default function FileBrowser() {
 
         {error && <p className="file-error" role="alert">{error}<button className="btn-secondary" onClick={() => setError('')}>Schließen</button></p>}
 
-        <div className={`file-container view-${view}`} onClick={() => setSelectedId(null)} onContextMenu={e => (writable ? openMenu(e, null) : e.preventDefault())}>
+        <div className={`file-container view-${view}`} data-over={drag.files || undefined}
+          onDragOver={e => { if (writable && e.dataTransfer.types.includes('Files')) { e.preventDefault(); if (!drag.files) setDrag({ files: true }) } }}
+          onDragLeave={e => { if (drag.files && !e.currentTarget.contains(e.relatedTarget)) setDrag({}) }}
+          onDrop={e => { if (drag.files) { e.preventDefault(); setDrag({}); uploadFiles([...e.dataTransfer.files]) } }}
+          onClick={() => setSelectedId(null)} onContextMenu={e => (writable ? openMenu(e, null) : e.preventDefault())}>
           {view === 'list' && (items.length > 0 || editing?.type) && (
             <div className="list-header-row">
               {COLUMNS.map(([by, label]) => (
@@ -299,8 +346,13 @@ export default function FileBrowser() {
           {files && items.length === 0 && !editing?.type && (
             <div className="file-empty">
               <h2>{folder ? 'Dieser Ordner ist leer' : place.space === 'shared' ? 'Noch nichts geteilt' : 'Noch keine Dateien'}</h2>
-              {writable && <p>Schreibe eine Abfrage im SQL-Editor und speichere sie, oder lege hier eine an.</p>}
-              {writable && <button className="btn-primary-sm" onClick={e => { e.stopPropagation(); create('sql') }}>SQL-Abfrage anlegen</button>}
+              {writable && <p>Lege Ordner, Abfragen, Notebooks und Pipelines an oder ziehe Dateien von deinem Rechner hierher.</p>}
+              {writable && (
+                <div className="file-empty-actions" onClick={e => e.stopPropagation()}>
+                  <button className="btn-secondary" onClick={() => create('folder')}>Neuer Ordner</button>
+                  <button className="btn-primary-sm" onClick={() => upload.current.click()}>Dateien hochladen</button>
+                </div>
+              )}
             </div>
           )}
 
@@ -320,14 +372,14 @@ export default function FileBrowser() {
                 <FileIcon type={item.type} />
                 {editing?.id === item.id ? <NameField value={item.name} onDone={finishName} /> : <div className="item-name" onClick={() => touch && open(item)}>{item.name}</div>}
               </div>
-              <div className="item-meta-row">{TYPES[item.type]}</div>
+              <div className="item-meta-row">{typeLabel(item)}</div>
               <div className="item-meta-row">{item.creator}</div>
               <div className="item-meta-row">{formatDate(item.modified)}</div>
-              <div className="item-meta-row">{item.type === 'sql' && formatSize(item.size)}</div>
+              <div className="item-meta-row">{item.type !== 'folder' && formatSize(item.size)}</div>
             </div>
           ))}
         </div>
-        <input ref={upload} type="file" accept=".sql" multiple hidden onChange={uploadFiles} />
+        <input ref={upload} type="file" multiple hidden onChange={e => { const chosen = [...e.target.files]; e.target.value = ''; uploadFiles(chosen) }} />
       </main>
 
       {menu && (
@@ -337,17 +389,19 @@ export default function FileBrowser() {
             : <div key={i} className="context-menu-separator" />
           )) : (
             <>
-              <button className="context-menu-item" onClick={() => create('sql')}><FileIcon type="sql" />Neue SQL-Abfrage</button>
-              <button className="context-menu-item" onClick={() => create('folder')}><FileIcon type="folder" />Neuer Ordner</button>
+              <div className="context-menu-header">Neu</div>
+              {creatable}
               {copied && <button className="context-menu-item" onClick={paste}><Icon name="Einfügen" size={16} />Einfügen</button>}
             </>
           )}
         </div>
       )}
 
+      {preview && <Preview file={preview} onClose={() => setPreview(null)} onDownload={() => save(preview)} />}
+
       {deleting && (
         <Dialog title={`„${deleting.name}“ löschen?`} confirm="Löschen" danger onConfirm={remove} onClose={() => setDeleting(null)}>
-          <p>{inside ? 'Der Ordner wird mit seinem ganzen Inhalt gelöscht.' : deleting.type === 'folder' ? 'Der Ordner ist leer.' : 'Die Abfrage wird gelöscht.'} Das lässt sich nicht rückgängig machen.</p>
+          <p>{inside ? 'Der Ordner wird mit seinem ganzen Inhalt gelöscht.' : deleting.type === 'folder' ? 'Der Ordner ist leer.' : `${typeLabel(deleting)}, ${formatSize(deleting.size)}.`} Das lässt sich nicht rückgängig machen.</p>
         </Dialog>
       )}
     </>

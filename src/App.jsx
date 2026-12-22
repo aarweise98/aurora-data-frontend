@@ -2,9 +2,9 @@ import { lazy, Suspense, useLayoutEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { SessionProvider } from './context/SessionContext'
 import { ThemeProvider } from './context/ThemeContext'
+import { ToastProvider } from './context/ToastContext'
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
-import Notebook from './pages/Notebook'
 import FileBrowser from './pages/FileBrowser'
 import AuroraCatalog from './pages/AuroraCatalog'
 import DataPipeline from './pages/DataPipeline'
@@ -15,6 +15,7 @@ import Admin from './pages/admin/Admin'
 
 // Der Code-Editor ist groß und wird erst beim Öffnen geladen.
 const SqlEditor = lazy(() => import('./pages/SqlEditor'))
+const Notebook = lazy(() => import('./pages/Notebook'))
 
 // Notebook und Pipeline behalten ihr ursprüngliches Aussehen (siehe assets/css/frame.css).
 const CLASSIC = ['/notebook', '/pipeline']
@@ -32,21 +33,25 @@ export default function App() {
     <BrowserRouter>
       <ThemeProvider>
         <SessionProvider>
+          <ToastProvider>
           <PageStyle />
           <Sidebar />
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/notebook" element={<Notebook />} />
             <Route path="/files" element={<FileBrowser />} />
             <Route path="/catalog" element={<AuroraCatalog />} />
-            <Route path="/sql" element={<Suspense fallback={null}><SqlEditor /></Suspense>} />
+            <Route path="/sql" element={<SqlEditor />} />
             <Route path="/pipeline" element={<DataPipeline />} />
             <Route path="/compute" element={<ComputeDashboard />} />
             <Route path="/cluster-config" element={<ClusterConfig />} />
             <Route path="/profile" element={<ProfileSettings />} />
             <Route path="/admin" element={<Admin />} />
           </Routes>
+          </Suspense>
+          </ToastProvider>
         </SessionProvider>
       </ThemeProvider>
     </BrowserRouter>

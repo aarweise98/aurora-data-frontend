@@ -113,20 +113,29 @@ export function History({ entries, onPick, onClose }) {
 
 const isNumeric = type => /^(U?(TINY|SMALL|BIG|HUGE)?INT(EGER)?|DECIMAL|DOUBLE|FLOAT|REAL)/.test(type)
 
+export function summary({ columns, rows, changedRows, truncated, ms }) {
+  if (columns.length === 0) return changedRows ? `${plural(changedRows, 'Zeile', 'Zeilen')} geändert in ${number(ms)} ms` : `Ausgeführt in ${number(ms)} ms`
+  if (truncated) return `Die ersten ${number(rows.length)} Zeilen in ${number(ms)} ms, es gibt noch mehr`
+  return `${plural(rows.length, 'Zeile', 'Zeilen')} in ${number(ms)} ms`
+}
+
 export function Result({ state }) {
   const { running, title, error, result } = state
   if (running) return <section className="results-panel"><p className="sql-status" role="status">Abfrage läuft …</p></section>
   if (error) return <section className="results-panel"><h2>{title}</h2><pre className="error-traceback" role="alert">{error}</pre></section>
   if (!result) return <section className="results-panel"><p className="sql-status">Führe eine Abfrage aus, dann erscheint hier das Ergebnis. Strg oder Cmd und Enter geht auch.</p></section>
 
-  const { columns, rows, changedRows, truncated, ms } = result
-  const status = columns.length === 0
-    ? changedRows ? `${plural(changedRows, 'Zeile', 'Zeilen')} geändert in ${number(ms)} ms` : `Ausgeführt in ${number(ms)} ms`
-    : truncated ? `Die ersten ${number(rows.length)} Zeilen in ${number(ms)} ms, es gibt noch mehr` : `${plural(rows.length, 'Zeile', 'Zeilen')} in ${number(ms)} ms`
+  const { columns } = result
   return (
     <section className="results-panel">
-      <div className="sql-result-head"><h2>{title}</h2><span className="sql-status" role="status">{status}</span></div>
-      {columns.length > 0 && (
+      <div className="sql-result-head"><h2>{title}</h2><span className="sql-status" role="status">{summary(result)}</span></div>
+      {columns.length > 0 && <ResultTable result={result} />}
+    </section>
+  )
+}
+
+export function ResultTable({ result: { columns, rows } }) {
+  return (
         <div className="sql-table-scroll">
           <table className="data-table">
             <thead><tr>{columns.map((c, i) => <th key={i} title={c.type} className={isNumeric(c.type) ? 'num' : ''}>{c.name}</th>)}</tr></thead>
@@ -137,7 +146,5 @@ export function Result({ state }) {
             </tbody>
           </table>
         </div>
-      )}
-    </section>
   )
 }

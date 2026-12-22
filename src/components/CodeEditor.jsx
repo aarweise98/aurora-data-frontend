@@ -1,12 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { closeCompletion } from '@codemirror/autocomplete'
+import { autocompletion, closeBrackets, closeBracketsKeymap, closeCompletion, completionKeymap } from '@codemirror/autocomplete'
 import { toggleLineComment } from '@codemirror/commands'
+import { python } from '@codemirror/lang-python'
 import { PostgreSQL, sql, SQLDialect } from '@codemirror/lang-sql'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language'
 import { Compartment, Prec } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
+import { keymap, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
-import { basicSetup, EditorView } from 'codemirror'
+import { basicSetup, EditorView, minimalSetup } from 'codemirror'
 
 // DuckDB spricht im Kern PostgreSQL, dazu kommen eigene Schlüsselwörter.
 const DuckDB = SQLDialect.define({
@@ -40,8 +41,34 @@ const look = EditorView.theme({
   '.cm-panels': { backgroundColor: '#161b22', color: '#c9d1d9' },
 }, { dark: true })
 
+// Zellen im Notebook: passen sich der Seite an, wachsen mit dem Text und nutzen die Farben aus all.css.
+const cellColors = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.bool, t.null], class: 'code-keyword' },
+  { tag: [t.string, t.special(t.string)], class: 'code-string' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.typeName, t.standard(t.name)], class: 'code-function' },
+  { tag: [t.lineComment, t.blockComment], class: 'code-comment' },
+])
+const cellLook = EditorView.theme({
+  '&': { color: 'var(--code-color)', backgroundColor: 'transparent', fontSize: '14px' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: '1.5' },
+  '.cm-content': { caretColor: 'var(--text-main)', padding: '0' },
+  '.cm-line': { padding: '0' },
+  '.cm-cursor': { borderLeftColor: 'var(--text-main)', borderLeftWidth: '2px' },
+})
+const cellSetup = [
+  minimalSetup, closeBrackets(), autocompletion(), bracketMatching(), indentOnInput(),
+  keymap.of([...closeBracketsKeymap, ...completionKeymap]),
+  // Die Zelle schneidet Überstehendes ab, Vorschläge gehören deshalb direkt in die Seite.
+  tooltips({ parent: document.body }), syntaxHighlighting(cellColors), cellLook, EditorView.lineWrapping,
+]
+const fullSetup = [basicSetup, syntaxHighlighting(colors), look]
+
+// Häufige Wörter zuerst, sonst steht FREE vor FROM.
+const COMMON = new Set('select from where group order by having limit join left inner on as and or not null distinct count sum create table insert into values update delete with case when then else end like between union'.split(' '))
+
 /* Tabellen und Spalten für die Vervollständigung. Im eigenen Catalog reicht der Schema-Name. */
-function language(catalogs) {
+function sqlLanguage(catalogs) {
   const schema = {}
   const columns = new Map()
   for (const catalog of catalogs) {
@@ -53,7 +80,7 @@ function language(catalogs) {
   }
   const options = [...columns].map(([label, detail]) => ({ label, detail, type: 'property', boost: 1 }))
   return [
-    sql({ dialect: DuckDB, schema, defaultSchema: 'main', upperCaseKeywords: true }),
+    sql({ dialect: DuckDB, schema, defaultSchema: 'main', upperCaseKeywords: true, keywordCompletion: (label, type) => ({ label, type, boost: COMMON.has(label.toLowerCase()) ? 2 : -1 }) }),
     // Spalten auch ohne vorangestellten Tabellennamen vorschlagen
     DuckDB.language.data.of({
       autocomplete: context => {
@@ -65,8 +92,10 @@ function language(catalogs) {
   ]
 }
 
-/** SQL-Eingabe. Der Text lebt im Editor, die Seite greift über die ref darauf zu. */
-export default forwardRef(function Editor({ initial, catalogs, onChange, onRun, onSave }, ref) {
+const language = (name, catalogs) => (name === 'sql' ? sqlLanguage(catalogs || []) : name === 'code' ? python() : [])
+
+/** Code-Eingabe für SQL, Python (code) und Markdown. Der Text lebt im Editor, die Seite greift über die ref darauf zu. */
+export default forwardRef(function CodeEditor({ type = 'sql', cell, label, initial, catalogs, onChange, onRun, onSave }, ref) {
   const host = useRef(null)
   const view = useRef(null)
   const lang = useRef(new Compartment())
@@ -81,11 +110,9 @@ export default forwardRef(function Editor({ initial, catalogs, onChange, onRun, 
       doc: initial,
       extensions: [
         Prec.highest(keymap.of([{ key: 'Mod-Enter', run }, { key: 'Mod-s', run: save, preventDefault: true }])),
-        basicSetup,
-        lang.current.of(language([])),
-        syntaxHighlighting(colors),
-        look,
-        EditorView.contentAttributes.of({ 'aria-label': 'SQL-Abfrage' }),
+        cell ? cellSetup : fullSetup,
+        lang.current.of(language(type, catalogs)),
+        EditorView.contentAttributes.of({ 'aria-label': label }),
         EditorView.updateListener.of(u => { if (u.docChanged) handlers.current.onChange(u.state.doc.toString()) }),
       ],
     })
@@ -94,8 +121,8 @@ export default forwardRef(function Editor({ initial, catalogs, onChange, onRun, 
   }, [])
 
   useEffect(() => {
-    view.current.dispatch({ effects: lang.current.reconfigure(language(catalogs || [])) })
-  }, [catalogs])
+    view.current.dispatch({ effects: lang.current.reconfigure(language(type, catalogs)) })
+  }, [type, catalogs])
 
   useImperativeHandle(ref, () => ({
     get: () => view.current.state.doc.toString(),
@@ -116,5 +143,5 @@ export default forwardRef(function Editor({ initial, catalogs, onChange, onRun, 
     },
   }), [])
 
-  return <div ref={host} className="sql-code" />
+  return <div ref={host} className={cell ? 'code-mirror' : 'code-mirror sql-code'} />
 })

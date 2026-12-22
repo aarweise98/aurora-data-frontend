@@ -285,6 +285,15 @@ def test_files_reach_the_backend_with_the_name():
     assert r["name"].isascii()
     assert admin.patch("/api/files/1", headers=H, json={}).json()["method"] == "PATCH"
     assert admin.patch("/api/files/1", json={}).status_code == 403  # ohne CSRF-Header
+    assert admin.put("/api/files/1/content", headers=H, content=b"abc").json()["body"] == "abc"
+
+
+def test_upload_limit_and_download_header(monkeypatch):
+    admin = client("admin")
+    monkeypatch.setattr(main, "MAX_BODY", 10)
+    assert admin.put("/api/files/1/content", headers=H, content=b"x" * 11).status_code == 413
+    assert admin.get("/api/files/1/raw").headers["content-disposition"] == "attachment"
+    assert "content-disposition" not in admin.get("/api/files").headers
 
 
 def test_public_access_does_not_open_the_backend():

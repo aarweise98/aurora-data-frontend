@@ -7,7 +7,7 @@ const ICONS = {
   'Verlauf': 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
   'Neue Abfrage': 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z',
   'Speichern': 'M17 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z',
-  'Speichern unter': 'M20 6h-8l-2-2H4c-1.100 0-2 .9-2 2v12c0 1.100.9 2 2 2h16c1.100 0 2-.9 2-2V8c0-1.100-.9-2-2-2zm-3 8h-3v3h-2v-3H9v-2h3V9h2v3h3v2z',
+  'Speichern unter': 'M15 3H5a2 2 0 0 0-2 2v14c0 1.100.9 2 2 2h6v-2.500l9-9V7l-5-4zm-1 6H5V5h9v4zm7.700 4.300-1-1a1 1 0 0 0-1.400 0l-1 1 2.400 2.400 1-1a1 1 0 0 0 0-1.400zM13 18.600V21h2.400l4.600-4.600-2.400-2.400L13 18.600z',
   'Herunterladen': 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
   'Hochladen': 'M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z',
   'CSV': 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
@@ -24,16 +24,18 @@ const ICONS = {
   'Öffnen': 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14c0 1.100.9 2 2 2h14c1.100 0 2-.9 2-2v-7h-2v7zM14 3v2h3.590l-9.830 9.830 1.410 1.410L19 6.410V10h2V3h-7z',
 }
 ICONS['Lösen'] = ICONS.Anheften
+ICONS['Neuer Ordner'] = 'M20 6h-8l-2-2H4c-1.100 0-2 .9-2 2v12c0 1.100.9 2 2 2h16c1.100 0 2-.9 2-2V8c0-1.100-.9-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z'
+ICONS['Sortieren'] = 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z'
 
 export const Icon = ({ name, size = 28 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>
 )
 
-export function Action({ name, active, ...props }) {
+export function Action({ name, icon = name, active, menu, className = '', ...props }) {
   return (
-    <button className={`ribbon-item${active ? ' ribbon-item--active' : ''}`} aria-pressed={active} {...props}>
-      <Icon name={name} />
-      <span>{name}</span>
+    <button className={`ribbon-item${active ? ' ribbon-item--active' : ''} ${className}`} aria-pressed={active} {...props}>
+      <Icon name={icon} />
+      <span>{name}{menu && ' ▾'}</span>
     </button>
   )
 }

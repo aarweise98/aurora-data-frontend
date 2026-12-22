@@ -24,29 +24,16 @@
 .db-columns dd { color: var(--text-muted); text-align: right; }
 .db-example { margin: 14px 8px 0; }
 
-.sql-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 14px; color: var(--text-muted); }
-.sql-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sql-title a { color: inherit; white-space: nowrap; }
-.sql-title span { white-space: nowrap; }
 .sql-engine { display: flex; align-items: baseline; gap: 12px; font-size: 14px; font-weight: 560; }
 .sql-engine > span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #1f9d6c; }
 .sql-engine > .off::before { background: var(--error-color); }
 .sql-engine small { font-size: 13px; font-weight: 450; color: var(--text-muted); }
 
 .sql-code { height: 300px; min-height: 140px; max-height: 75vh; resize: vertical; overflow: hidden; background: #0d1117; }
-/* all.css setzt Schrift und Farbübergänge auf jedes Element, beides stört in einem Code-Editor. */
-.sql-code * { font-family: inherit; transition: none; }
 .sql-editor-container > * { flex-shrink: 0; }
 .sql-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .sql-status { font-size: 14px; color: var(--text-muted); }
 .results-panel .error-traceback { margin-top: 12px; font-family: 'Consolas', 'JetBrains Mono', monospace; overflow-x: auto; }
-.sql-table-scroll { max-height: 60vh; overflow: auto; }
-.sql-table-scroll th { position: sticky; top: 0; background: var(--bg-card); white-space: nowrap; }
-.sql-table-scroll td { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sql-table-scroll .num { text-align: right; }
-.sql-table-scroll td.plan { max-width: none; white-space: pre; font-family: 'Consolas', 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.35; }
-.sql-table-scroll em { font-style: normal; color: var(--text-muted); opacity: 0.7; }
-
 .sql-history li + li { border-top: 1px solid var(--border-color); }
 .sql-history button { display: block; width: 100%; padding: 10px 8px; border: 0; background: none; color: var(--text-main); text-align: left; cursor: pointer; }
 .sql-history button:hover { background: var(--bg-card-hover); }

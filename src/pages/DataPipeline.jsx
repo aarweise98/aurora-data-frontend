@@ -1,5 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import ServiceIcon from '../components/ServiceIcon'
+import { listFiles } from '../lib/files'
+import { DocumentState, useDocument } from '../lib/useDocument'
 
 // ── Colors ────────────────────────────────────────────────────────────────────
 const TYPE_COLORS = {
@@ -81,6 +83,8 @@ const SOURCE_CATALOG = [
   {
     category: 'Dateien & Object Storage',
     items: [
+      { label: 'CSV-Datei',         toolType: 'source', sublabel: 'Textdatei',       portLabel: 'CSV',          iconColor: '#1F9D6C' },
+      { label: 'Excel-Datei',       toolType: 'source', sublabel: 'Arbeitsmappe',    portLabel: 'XLSX',         iconColor: '#107C41' },
       { label: 'Azure Blob Storage',toolType: 'source', sublabel: 'Azure Storage',  portLabel: 'Azure SDK',    iconColor: '#0091C7' },
       { label: 'Amazon S3',         toolType: 'source', sublabel: 'AWS Object Store',portLabel: 'S3 API',       iconColor: '#FF9900' },
       { label: 'ADLS Gen2',         toolType: 'source', sublabel: 'Azure Data Lake', portLabel: 'ABFS',         iconColor: '#0091C7' },
@@ -145,6 +149,7 @@ const TOOLBOX = [
       { toolType: 'source', label: 'PostgreSQL',       sublabel: 'JDBC Source',   portLabel: 'JDBC Driver' },
       { toolType: 'source', label: 'Microsoft Fabric', sublabel: 'OneLake',       portLabel: 'Fabric API'  },
       { toolType: 'source', label: 'Databricks',       sublabel: 'Lakehouse',     portLabel: 'JDBC/REST'   },
+      { toolType: 'source', label: 'Snowflake',        sublabel: 'Cloud DWH',     portLabel: 'JDBC Driver' },
       { toolType: 'source', label: 'Kafka',            sublabel: 'Event Stream',  portLabel: 'Kafka Connect' },
       { toolType: 'source', label: 'REST API',         sublabel: 'HTTP Endpoint', portLabel: 'REST'        },
     ],
@@ -197,20 +202,7 @@ export const INITIAL_CONNECTIONS = [
   { id: 5, fromId: 5, toId: 6 },
 ]
 
-const FILE_TREE_NBS = [
-  { id: 3, name: '01_production_etl',          lang: 'py' },
-  { id: 4, name: '02_customer_churn_ml',       lang: 'py' },
-  { id: 5, name: '03_financial_reporting_sql', lang: 'sql' },
-]
-
-const SAVE_TREE = [
-  { id: 1, name: 'Shared Pipelines',            type: 'folder' },
-  { id: 2, name: '├─ production_pipelines',     type: 'folder', indent: 1 },
-  { id: 3, name: '│  customer_etl.pipeline',    type: 'file',   indent: 2 },
-  { id: 4, name: '│  financial_sync.pipeline',  type: 'file',   indent: 2 },
-  { id: 5, name: '├─ ml_workflows',             type: 'folder', indent: 1 },
-  { id: 6, name: 'Eigene Pipelines',            type: 'folder' },
-]
+const STARTER = JSON.stringify({ nodes: INITIAL_NODES, connections: INITIAL_CONNECTIONS })
 
 const NODE_W  = 200
 const GATE_W  = 110
@@ -228,10 +220,10 @@ function makeBezier(from, to) {
 }
 
 // ── Notebook file icon ────────────────────────────────────────────────────────
-function NbFileIcon({ lang }) {
+function NbFileIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"
-      style={{ color: lang === 'sql' ? 'var(--accent-blue)' : 'var(--accent-cyan)', flexShrink: 0 }}>
+      style={{ color: 'var(--accent-cyan)', flexShrink: 0 }}>
       <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" />
     </svg>
   )
@@ -248,6 +240,11 @@ const DATABRICKS_CLOUDS = {
 function NodeConfigModal({ node, onClose, onSave }) {
   const [form, setForm] = useState({ ...node })
   const color = TYPE_COLORS[form.type] || TYPE_COLORS.transform
+  const [notebooks, setNotebooks] = useState([])
+
+  useEffect(() => {
+    if (node.type === 'transform') listFiles().then(all => setNotebooks(all.filter(f => f.type === 'notebook'))).catch(() => {})
+  }, [node.type])
 
   function update(key, val) { setForm(prev => ({ ...prev, [key]: val })) }
 
@@ -330,11 +327,11 @@ function NodeConfigModal({ node, onClose, onSave }) {
                     — Kein Notebook —
                   </span>
                 </div>
-                {FILE_TREE_NBS.map(f => (
+                {notebooks.map(f => (
                   <div key={f.id}
                     className={`notebook-pick-item${form.notebook === f.name ? ' nb-selected' : ''}`}
                     onClick={() => update('notebook', f.name)}>
-                    <NbFileIcon lang={f.lang} />
+                    <NbFileIcon />
                     <span>{f.name}</span>
                   </div>
                 ))}
@@ -390,81 +387,6 @@ function NodeConfigModal({ node, onClose, onSave }) {
         <div className="node-config-footer">
           <button className="btn-config-cancel" onClick={onClose}>Abbrechen</button>
           <button className="btn-config-save" onClick={() => onSave(form)}>Speichern</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Save dialog ───────────────────────────────────────────────────────────────
-function SaveDialog({ pipelineName, onClose, onSave }) {
-  const [selectedFolder, setSelectedFolder] = useState(2)
-  const [filename, setFilename] = useState(pipelineName + '.pipeline')
-  const [saved, setSaved] = useState(false)
-
-  function handleSave() {
-    setSaved(true)
-    setTimeout(() => { onSave(); onClose() }, 900)
-  }
-
-  return (
-    <div className="node-config-overlay" onClick={onClose}>
-      <div className="node-config-panel" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="node-config-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--accent-blue)">
-              <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" />
-            </svg>
-            <span style={{ fontSize: 15, fontWeight: 700 }}>Pipeline speichern</span>
-          </div>
-          <button className="node-config-close" onClick={onClose}>×</button>
-        </div>
-
-        <div className="node-config-body">
-          <div className="config-field-group">
-            <div className="config-label">Speicherort</div>
-            <div className="save-dialog-tree">
-              {SAVE_TREE.map(item => (
-                <div key={item.id}
-                  className={`save-tree-item${selectedFolder === item.id ? ' st-selected' : ''}`}
-                  style={{ paddingLeft: 12 + (item.indent || 0) * 16 }}
-                  onClick={() => item.type === 'folder' && setSelectedFolder(item.id)}
-                >
-                  {item.type === 'folder' ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#ffca28"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" /></svg>
-                  ) : (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--text-muted)"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z" /></svg>
-                  )}
-                  <span>{item.name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="config-field-group">
-            <div className="config-label">Dateiname</div>
-            <input className="config-input" value={filename}
-              onChange={e => setFilename(e.target.value)} />
-          </div>
-
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
-            </svg>
-            {selectedFolder === 2 ? 'Shared Pipelines / production_pipelines'
-              : selectedFolder === 5 ? 'Shared Pipelines / ml_workflows'
-              : selectedFolder === 6 ? 'Eigene Pipelines'
-              : 'Shared Pipelines'} / {filename}
-          </div>
-        </div>
-
-        <div className="node-config-footer">
-          <button className="btn-config-cancel" onClick={onClose}>Abbrechen</button>
-          <button className="btn-config-save"
-            style={saved ? { background: 'var(--success-color)' } : {}}
-            onClick={handleSave}>
-            {saved ? '✓ Gespeichert' : 'Speichern'}
-          </button>
         </div>
       </div>
     </div>
@@ -729,23 +651,31 @@ function CodeEditorModal({ node, onClose, onSave }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function DataPipeline() {
-  const [nodes, setNodes] = useState(INITIAL_NODES)
-  const [connections, setConnections] = useState(INITIAL_CONNECTIONS)
+  const document = useDocument('pipeline', STARTER)
+  return document.doc && <Stage key={document.doc.key} document={document} />
+}
+
+const highestId = items => Math.max(0, ...items.map(i => i.id))
+
+function Stage({ document }) {
+  const { doc, dirty } = document
+  const [start] = useState(() => JSON.parse(doc.text))
+  const [nodes, setNodes] = useState(start.nodes)
+  const [connections, setConnections] = useState(start.connections)
   const [selectedConnId, setSelectedConnId] = useState(null)
   const [connectingFrom, setConnectingFrom] = useState(null)
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const [configNode, setConfigNode] = useState(null)
   const [codeEditorNode, setCodeEditorNode] = useState(null)
   const [advancedMode, setAdvancedMode] = useState(false)
-  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const [showSourcePicker, setShowSourcePicker] = useState(false)
   const [ribbonTab,    setRibbonTab]    = useState('start')
-  const [pipelineName, setPipelineName] = useState('production_etl_pipeline')
+  const [pipelineName, setPipelineName] = useState(doc.file?.name || (doc.text === STARTER ? 'production_etl_pipeline' : 'Neue Pipeline'))
   const [editingTitle, setEditingTitle] = useState(false)
   const [ctxMenu,      setCtxMenu]      = useState({ show: false, x: 0, y: 0, type: null, nodeId: null, cx: 0, cy: 0 })
 
-  const nodeCounterRef = useRef(INITIAL_NODES.length)
-  const connCounterRef = useRef(INITIAL_CONNECTIONS.length)
+  const nodeCounterRef = useRef(highestId(start.nodes))
+  const connCounterRef = useRef(highestId(start.connections))
   const addNodeCountRef = useRef(0)
   const draggingRef = useRef(null)
   const dragStartRef = useRef(null)
@@ -755,6 +685,31 @@ export default function DataPipeline() {
   const wheelHandlerRef = useRef(null)
 
   const [viewTransform, setViewTransform] = useState({ x: 0, y: 0, scale: 1 })
+
+  useEffect(() => {
+    document.change(JSON.stringify({ nodes, connections }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, connections])
+
+  useEffect(() => { if (doc.file) setPipelineName(doc.file.name) }, [doc.file])
+
+  useEffect(() => {
+    function key(e) {
+      if (!(e.metaKey || e.ctrlKey) || e.key !== 's') return
+      e.preventDefault()
+      document.save(pipelineName)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+
+  function finishTitle() {
+    setEditingTitle(false)
+    const name = pipelineName.trim()
+    if (!doc.file) return
+    if (!name) setPipelineName(doc.file.name)
+    else if (name !== doc.file.name) document.rename(name)
+  }
 
   function applyTransform(next) {
     viewTransformRef.current = next
@@ -991,14 +946,15 @@ export default function DataPipeline() {
               value={pipelineName}
               autoFocus
               onChange={e => setPipelineName(e.target.value)}
-              onBlur={() => setEditingTitle(false)}
-              onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false) }}
+              onBlur={finishTitle}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur() }}
               onClick={e => e.stopPropagation()}
             />
           ) : (
             <span className="pipeline-meta" title="Doppelklick zum Umbenennen"
               onDoubleClick={() => setEditingTitle(true)}>{pipelineName}</span>
           )}
+          <DocumentState document={document} />
 
           {advancedMode && (
             <div style={{ fontSize: 12, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: 6,
@@ -1017,7 +973,7 @@ export default function DataPipeline() {
             </div>
           )}
 
-          <button className="toolbar-action-btn" onClick={() => setSaveDialogOpen(true)}>
+          <button className="toolbar-action-btn" title="Speichern (Strg/Cmd + S)" disabled={doc.file && !dirty} onClick={() => document.save(pipelineName)}>
             <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" /></svg>
             Speichern
           </button>
@@ -1362,13 +1318,7 @@ export default function DataPipeline() {
           onSave={saveCode}
         />
       )}
-      {saveDialogOpen && (
-        <SaveDialog
-          pipelineName={pipelineName}
-          onClose={() => setSaveDialogOpen(false)}
-          onSave={() => setSaveDialogOpen(false)}
-        />
-      )}
+      {document.dialog}
       {showSourcePicker && (
         <SourcePickerModal
           onClose={() => setShowSourcePicker(false)}

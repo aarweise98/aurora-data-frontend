@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
 import '../../assets/css/sql.css'
+import CodeEditor from '../components/CodeEditor'
 import { Action, Section } from '../components/Ribbon'
 import { useSession } from '../context/SessionContext'
-import { drafts, mayWrite, readFile, SPACES, updateFile } from '../lib/files'
+import { DocumentState, useDocument } from '../lib/useDocument'
 import { cancelQuery, loadCatalogs, loadHistory, loadInfo, runQuery } from './sql/api'
 import { download, toCsv, toJson } from './sql/export'
-import Editor from './sql/Editor'
 import { DatabasePanel, History, Result } from './sql/panels'
-import SaveDialog from './sql/SaveDialog'
 
 const FIRST_QUERY = `-- Läuft ohne eigene Tabellen: 10.000 zufällige Bestellungen, nach Monat summiert
 SELECT strftime(tag, '%Y-%m') AS monat,
@@ -37,11 +35,8 @@ export default function SqlEditor() {
   const [state, setState] = useState({})
   const [history, setHistory] = useState(null)
   const [ribbonTab, setRibbonTab] = useState('abfrage')
-  const [params, setParams] = useSearchParams()
-  const id = params.get('datei')
-  const [doc, setDoc] = useState(null) // { key, text, file }: file fehlt, solange die Abfrage nicht gespeichert ist
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const document = useDocument('sql', FIRST_QUERY)
+  const { doc, dirty, save, saveAs, setError } = document
   const editor = useRef(null)
   const queryId = useRef(null)
 
@@ -54,67 +49,18 @@ export default function SqlEditor() {
 
   const fail = (title, error) => setState({ title, error })
 
-  // Öffnet die Datei aus der Adresse. Ohne Angabe geht es mit der zuletzt geöffneten weiter.
+  // Ein anderes Dokument bringt kein altes Ergebnis mit.
   useEffect(() => {
-    if (doc && (doc.file?.id || null) === id) return undefined
-    if (!id && !doc && drafts.last()) {
-      setParams({ datei: drafts.last() }, { replace: true })
-      return undefined
-    }
-    drafts.setLast(id)
     setState({})
     setHistory(null)
-    if (!id) {
-      setDirty(false)
-      setDoc({ key: 'neu', text: drafts.get(null) ?? FIRST_QUERY, file: null })
-      return undefined
-    }
-    let stale = false
-    readFile(id).then(file => {
-      if (stale) return
-      const draft = drafts.get(id)
-      setDirty(draft !== null && draft !== file.content)
-      setDoc({ key: id, text: draft ?? file.content, file })
-    }).catch(e => {
-      if (stale) return
-      drafts.setLast(null)
-      setDoc({ key: 'neu', text: drafts.get(null) ?? FIRST_QUERY, file: null })
-      setParams({}, { replace: true })
-      fail('Fehler', e.message)
-    })
-    return () => { stale = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
-
-  function changed(text) {
-    const unsaved = !doc.file || text !== doc.file.content
-    drafts.set(doc.file?.id, unsaved ? text : null)
-    setDirty(unsaved)
-  }
-
-  function saved(file) {
-    if (!doc.file) drafts.set(null, null)
-    drafts.set(file.id, null)
-    drafts.setLast(file.id)
-    setSaving(false)
-    // Schreibt jemand während des Speicherns weiter, bleibt der neue Text ungespeichert.
-    const text = editor.current.get()
-    if (text !== file.content) drafts.set(file.id, text)
-    setDirty(text !== file.content)
-    setDoc({ ...doc, file })
-    setParams({ datei: file.id }, { replace: true })
-  }
-
-  function save() {
-    if (!doc.file || !mayWrite(user, doc.file.space)) setSaving(true)
-    else updateFile(doc.file.id, { content: editor.current.get() }).then(saved).catch(e => fail('Nicht gespeichert', e.message))
-  }
+  }, [doc?.key])
 
   async function run(sql, title = 'Ergebnis') {
     if (state.running) return
     const id = crypto.randomUUID()
     queryId.current = id
     setHistory(null)
+    setError('')
     setState({ running: true })
     try {
       const result = await runQuery(id, sql)
@@ -141,30 +87,18 @@ export default function SqlEditor() {
     }
   }
 
-  // Eine geöffnete Datei bleibt unberührt, neue Abfragen entstehen immer im ungespeicherten Bereich.
-  function newQuery(sql = '') {
-    if (doc.file) {
-      drafts.set(null, sql)
-      setParams({})
-    } else {
-      editor.current.set(sql)
-      setHistory(null)
-      setState({})
-    }
-  }
-
   const hasTable = state.result?.columns.length > 0
 
   return (
     <>
-      <DatabasePanel catalogs={catalogs} isAdmin={user.is_admin} onRefresh={refresh} onExample={() => newQuery(EXAMPLE_TABLE)}
+      <DatabasePanel catalogs={catalogs} isAdmin={user.is_admin} onRefresh={refresh} onExample={() => document.create(EXAMPLE_TABLE)}
         onPreview={name => run(`SELECT * FROM ${name} LIMIT 100`, `Vorschau von ${name}`)} />
       <main className="explorer-canvas">
         <header className="workspace-header sql-workspace">
-          <div className="sql-title">
-            <h1 className="editor-title">{doc?.file ? doc.file.name : 'Neue Abfrage'}</h1>
-            {doc?.file && <Link to={`/files?${doc.file.parent ? `ordner=${doc.file.parent}` : `ort=${doc.file.space}`}`}>{SPACES[doc.file.space]}</Link>}
-            {doc && (dirty || !doc.file) && <span>Nicht gespeichert</span>}
+          <div className="page-head">
+            <h1 className="editor-title">SQL-Editor</h1>
+            <strong>{doc?.file ? doc.file.name : 'Neue Abfrage'}</strong>
+            <DocumentState document={document} />
           </div>
           <div className="sql-engine">
             {info && (info.error
@@ -194,10 +128,10 @@ export default function SqlEditor() {
             </Section>
             <div className="ribbon-sep" />
             <Section label="Abfragen">
-              <Action name="Speichern" title="Speichern (Strg/Cmd + S)" disabled={!doc || (doc.file && !dirty)} onClick={save} />
-              <Action name="Speichern unter" disabled={!doc} onClick={() => setSaving(true)} />
+              <Action name="Speichern" title="Speichern (Strg/Cmd + S)" disabled={!doc || (doc.file && !dirty)} onClick={() => save()} />
+              <Action name="Speichern unter" disabled={!doc} onClick={() => saveAs()} />
               <Action name="Verlauf" onClick={() => loadHistory().then(setHistory).catch(e => fail('Fehler', e.message))} />
-              <Action name="Neue Abfrage" onClick={() => newQuery()} />
+              <Action name="Neue Abfrage" onClick={() => document.create('')} />
               <Action name="Herunterladen" onClick={() => download(`${doc.file?.name || 'abfrage'}.sql`, 'text/plain', editor.current.get())} />
             </Section>
           </>)}
@@ -211,16 +145,16 @@ export default function SqlEditor() {
 
         <section className="sql-editor-container">
           <div className={`editor-card${state.running ? ' cell-running' : ''}`}>
-            {doc && <Editor key={doc.key} ref={editor} initial={doc.text} catalogs={catalogs} onChange={changed} onRun={runCurrent} onSave={save} />}
+            {doc && <CodeEditor key={doc.key} ref={editor} label="SQL-Abfrage" initial={doc.text} catalogs={catalogs} onChange={document.change} onRun={runCurrent} onSave={() => save()} />}
             <button className="run-fab" title="Ausführen (Strg/Cmd + Enter)" disabled={state.running} onClick={runCurrent}>
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
             </button>
           </div>
           {history
-            ? <History entries={history} onPick={newQuery} onClose={() => setHistory(null)} />
+            ? <History entries={history} onPick={document.create} onClose={() => setHistory(null)} />
             : <Result state={state} />}
         </section>
-        {saving && <SaveDialog user={user} file={doc.file} content={editor.current.get()} onSaved={saved} onClose={() => setSaving(false)} />}
+        {document.dialog}
       </main>
     </>
   )
