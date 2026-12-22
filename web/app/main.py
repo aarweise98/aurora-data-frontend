@@ -3,6 +3,7 @@
 /api bleibt bewusst frei: dort hängt später das Java-Backend als eigener Container.
 """
 import hashlib
+import html
 import logging
 import secrets
 import time
@@ -12,7 +13,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -210,11 +211,13 @@ def setup_save(body: ProviderBody, request: Request):
 @app.get("/login")
 def login_page(error: str = ""):
     with db.connect() as c:
+        name = db.setting(c, "provider_name")
         fresh = not c.execute("SELECT 1 FROM settings WHERE key = 'oidc_client_id'").fetchone()
         untouched = fresh and not db.setting(c, "oidc_client_secret")
     if untouched and not error and setup_open():
         return RedirectResponse("/setup", 303)
-    return FileResponse(config.ADMIN_DIR / "login.html")
+    page = (config.ADMIN_DIR / "login.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace("{{provider}}", html.escape(name)))
 
 
 @app.get("/auth/login")
@@ -416,6 +419,7 @@ class SettingsBody(BaseModel):
     public_access: bool
     session_hours: int = Field(ge=1, le=720)
     audit_days: int = Field(ge=1, le=3650)
+    provider_name: str = Field(min_length=1, max_length=40, pattern=r"\S")
 
 
 @app.get("/admin/api/settings")
@@ -423,13 +427,14 @@ def admin_settings(_: dict = Depends(require_admin)):
     with db.connect() as c:
         return {"public_access": db.setting(c, "public_access") == "true",
                 "session_hours": int(db.setting(c, "session_hours")),
-                "audit_days": int(db.setting(c, "audit_days"))}
+                "audit_days": int(db.setting(c, "audit_days")),
+                "provider_name": db.setting(c, "provider_name")}
 
 
 @app.put("/admin/api/settings", dependencies=[Depends(same_origin)])
 def admin_save_settings(body: SettingsBody, request: Request, admin: dict = Depends(require_admin)):
     values = {"public_access": str(body.public_access).lower(), "session_hours": str(body.session_hours),
-              "audit_days": str(body.audit_days)}
+              "audit_days": str(body.audit_days), "provider_name": body.provider_name.strip()}
     with db.connect() as c:
         for key, value in values.items():
             old = db.setting(c, key)

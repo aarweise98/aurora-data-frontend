@@ -131,9 +131,11 @@ const views = {
         const access = el('input', { type: 'checkbox', id: 'public', checked: s.public_access });
         const hours = el('input', { type: 'number', id: 'hours', min: 1, max: 720, required: true, value: s.session_hours });
         const days = el('input', { type: 'number', id: 'days', min: 1, max: 3650, required: true, value: s.audit_days });
+        const name = el('input', { type: 'text', id: 'providerName', maxLength: 40, required: true, value: s.provider_name });
         const row = (input, label, text) => el('div', { className: 'setting' },
             el('div', {}, el('label', { htmlFor: input.id, textContent: label }), el('p', { textContent: text })), input);
         const form = el('form', { className: 'settings' },
+            row(name, 'Name der Anmeldung', 'Steht auf der Login-Seite, zum Beispiel im Button „Mit … anmelden“.'),
             row(access, 'Frontend öffentlich zeigen', 'Jeder kann die Seiten ohne Anmeldung ansehen. Das Admin-Panel bleibt geschützt.'),
             row(hours, 'Sitzungsdauer in Stunden', 'Gilt für neue Anmeldungen. Geänderte Admin-Rechte aus PocketID greifen ebenfalls erst bei der nächsten Anmeldung.'),
             row(days, 'Protokoll aufbewahren in Tagen', 'Ältere Einträge werden automatisch gelöscht.'),
@@ -141,7 +143,7 @@ const views = {
         form.addEventListener('submit', async event => {
             event.preventDefault();
             try {
-                await api('settings', 'PUT', { public_access: access.checked, session_hours: Number(hours.value), audit_days: Number(days.value) });
+                await api('settings', 'PUT', { public_access: access.checked, session_hours: Number(hours.value), audit_days: Number(days.value), provider_name: name.value });
                 say('Einstellungen gespeichert.');
             } catch (error) { say(error.message, true); }
         });

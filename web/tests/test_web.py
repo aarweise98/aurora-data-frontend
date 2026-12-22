@@ -79,7 +79,7 @@ def test_normal_user_sees_frontend_but_no_admin():
     assert c.get("/sql").status_code == 200
     assert c.get("/admin").status_code == 403
     assert c.get("/admin/api/users").status_code == 403
-    assert c.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 1, "audit_days": 90}).status_code == 403
+    assert c.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 1, "audit_days": 90, "provider_name": "PocketID"}).status_code == 403
 
 
 def test_losing_the_group_removes_admin_on_next_login(monkeypatch):
@@ -122,11 +122,11 @@ def test_block_ends_sessions_and_prevents_login():
 
 def test_public_access_opens_pages_only():
     admin, guest = client("admin"), client()
-    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 2, "audit_days": 90}).status_code == 200
+    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 2, "audit_days": 90, "provider_name": "PocketID"}).status_code == 200
     assert guest.get("/notebook").url.path == "/notebook"
     assert guest.get("/admin").url.path == "/login"
     assert guest.get("/admin/api/users").status_code == 401
-    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 0, "audit_days": 90}).status_code == 422
+    assert admin.put("/admin/api/settings", headers=H, json={"public_access": True, "session_hours": 0, "audit_days": 90, "provider_name": "PocketID"}).status_code == 422
 
 
 def test_end_session_and_logout():
@@ -227,3 +227,15 @@ def test_setup_mode_reopens_setup(monkeypatch):
     assert client().get("/setup").url.path == "/login"
     monkeypatch.setattr(main.config, "SETUP_MODE", True)
     assert client().get("/setup").url.path == "/setup"
+
+
+def test_provider_name_on_login_page_is_escaped():
+    admin = client("admin")
+    body = {"public_access": False, "session_hours": 12, "audit_days": 90}
+    assert "Mit PocketID anmelden" in client().get("/login").text
+    assert admin.put("/admin/api/settings", headers=H, json={**body, "provider_name": " WeiseID "}).status_code == 200
+    page = client().get("/login").text
+    assert "Mit WeiseID anmelden" in page and "{{" not in page and "PocketID" not in page
+    admin.put("/admin/api/settings", headers=H, json={**body, "provider_name": '"><script>x</script>'})
+    assert "<script>x" not in client().get("/login").text
+    assert admin.put("/admin/api/settings", headers=H, json={**body, "provider_name": "  "}).status_code == 422

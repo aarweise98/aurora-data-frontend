@@ -44,7 +44,9 @@
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .setting label { font-size: 14px; font-weight: 600; }
 .setting p { font-size: 13px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
-.setting input[type="number"] { width: 88px; padding: 8px 10px; font-size: 14px; color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.setting input[type="text"] { width: 170px; }
+.setting input[type="number"] { width: 88px; }
+.setting input[type="number"], .setting input[type="text"] { padding: 8px 10px; font-size: 14px; color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
 .setting input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent-blue); }
 .settings .btn { justify-self: start; }
 

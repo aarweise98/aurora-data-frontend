@@ -1,8 +1,9 @@
 const params = new URLSearchParams(location.search);
+const provider = document.getElementById('signin').dataset.provider;
 const messages = {
-    provider: 'PocketID hat die Anmeldung nicht bestätigt. Versuche es noch einmal.',
+    provider: `${provider} hat die Anmeldung nicht bestätigt. Versuche es noch einmal.`,
     state: 'Die Anmeldung ist abgelaufen. Starte sie bitte neu.',
-    denied: 'PocketID hat die Anmeldung abgelehnt oder du hast sie abgebrochen.',
+    denied: `${provider} hat die Anmeldung abgelehnt oder du hast sie abgebrochen.`,
     blocked: 'Dein Konto ist für Aurora gesperrt.',
 };
 const text = messages[params.get('error')];
